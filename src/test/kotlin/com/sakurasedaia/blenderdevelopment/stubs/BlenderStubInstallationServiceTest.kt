@@ -119,7 +119,7 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         ): BlenderPackageOperationResult {
             operations += "install:$requirement"
             if (failInstallation) return BlenderPackageOperationResult.Failure("Simulated installation failure")
-            return BlenderPackageOperationResult.Success
+            return BlenderPackageOperationResult.Success()
         }
 
         /** Records an uninstallation request. */
@@ -130,7 +130,7 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
             requirement: String,
         ): BlenderPackageOperationResult {
             operations += "uninstall:$requirement"
-            return BlenderPackageOperationResult.Success
+            return BlenderPackageOperationResult.Success()
         }
     }
 }

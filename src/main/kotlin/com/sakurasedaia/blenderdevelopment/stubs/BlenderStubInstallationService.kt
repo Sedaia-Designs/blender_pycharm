@@ -155,7 +155,7 @@ class BlenderStubInstallationService(private val project: Project) {
                         previousRequirement,
                     )
             ) {
-                BlenderPackageOperationResult.Success -> config.setInstalledStubRequirement("")
+                is BlenderPackageOperationResult.Success -> config.setInstalledStubRequirement("")
                 is BlenderPackageOperationResult.Failure -> {
                     val message =
                         MessageBundle.message(
@@ -171,11 +171,13 @@ class BlenderStubInstallationService(private val project: Project) {
         }
 
         return when (val installResult = packageInstaller.installDevelopmentPackage(project, module, sdk, requirement)) {
-            BlenderPackageOperationResult.Success -> {
+            is BlenderPackageOperationResult.Success -> {
                 config.setInstalledStubRequirement(requirement)
                 try {
-                    edtWriteAction {
-                        BlenderStubDependencyFileUpdater.update(project, requirement)
+                    if (!installResult.recordedInProjectMetadata) {
+                        edtWriteAction {
+                            BlenderStubDependencyFileUpdater.update(project, requirement)
+                        }
                     }
                 } catch (exception: CancellationException) {
                     throw exception

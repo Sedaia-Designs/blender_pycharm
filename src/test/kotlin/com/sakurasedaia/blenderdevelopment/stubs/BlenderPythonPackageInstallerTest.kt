@@ -26,16 +26,20 @@ import java.nio.file.Path
 import kotlinx.coroutines.runBlocking
 
 internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
+    private val interpreterPath = Path.of("test", "venv", "bin", "python")
+    private val uvExecutable = Path.of("tools", "uv")
+    private val projectDirectory = Path.of("test")
+
     override fun runInDispatchThread(): Boolean = false
 
     fun testInstallUsesSelectedInterpreterAndPip() = runBlocking {
         val executor = RecordingCommandExecutor()
-        val installer = PlatformBlenderPythonPackageInstaller(executor)
+        val installer = installerFor(executor, pipEnvironment())
 
         val result = installer.installDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.5")
 
-        assertSame(BlenderPackageOperationResult.Success, result)
-        assertEquals(Path.of("/test/python"), executor.interpreterPath)
+        assertEquals(BlenderPackageOperationResult.Success(recordedInProjectMetadata = false), result)
+        assertEquals(interpreterPath, executor.executable)
         assertEquals(
             listOf("-m", "pip", "--disable-pip-version-check", "install", "fake-bpy-module-4.5"),
             executor.arguments,
@@ -44,15 +48,77 @@ internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
 
     fun testUninstallIsIdempotentPipRequest() = runBlocking {
         val executor = RecordingCommandExecutor()
-        val installer = PlatformBlenderPythonPackageInstaller(executor)
+        val installer = installerFor(executor, pipEnvironment())
 
         val result = installer.uninstallDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.2")
 
-        assertSame(BlenderPackageOperationResult.Success, result)
+        assertEquals(BlenderPackageOperationResult.Success(), result)
         assertEquals(
             listOf("-m", "pip", "--disable-pip-version-check", "uninstall", "--yes", "fake-bpy-module-4.2"),
             executor.arguments,
         )
+    }
+
+    fun testUvProjectInstallUsesUvAddAndRecordsMetadata() = runBlocking {
+        val executor = RecordingCommandExecutor()
+        val installer = installerFor(executor, uvEnvironment(projectDirectory = projectDirectory))
+
+        val result = installer.installDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.2")
+
+        assertEquals(BlenderPackageOperationResult.Success(recordedInProjectMetadata = true), result)
+        assertEquals(uvExecutable, executor.executable)
+        assertEquals(listOf("add", "--dev", "--project", projectDirectory.toString(), "fake-bpy-module-4.2"), executor.arguments)
+    }
+
+    fun testUvProjectUninstallUsesUvRemove() = runBlocking {
+        val executor = RecordingCommandExecutor()
+        val installer = installerFor(executor, uvEnvironment(projectDirectory = projectDirectory))
+
+        installer.uninstallDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.2")
+
+        assertEquals(listOf("remove", "--dev", "--project", projectDirectory.toString(), "fake-bpy-module-4.2"), executor.arguments)
+    }
+
+    fun testUvEnvironmentWithoutProjectUsesUvPip() = runBlocking {
+        val executor = RecordingCommandExecutor()
+        val installer = installerFor(executor, uvEnvironment(projectDirectory = null))
+
+        val result = installer.installDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.2")
+
+        assertEquals(BlenderPackageOperationResult.Success(recordedInProjectMetadata = false), result)
+        assertEquals(uvExecutable, executor.executable)
+        assertEquals(listOf("pip", "install", "--python", interpreterPath.toString(), "fake-bpy-module-4.2"), executor.arguments)
+    }
+
+    fun testUvEnvironmentWithoutProjectUninstallUsesUvPip() = runBlocking {
+        val executor = RecordingCommandExecutor()
+        val installer = installerFor(executor, uvEnvironment(projectDirectory = null))
+
+        installer.uninstallDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.2")
+
+        assertEquals(listOf("pip", "uninstall", "--python", interpreterPath.toString(), "fake-bpy-module-4.2"), executor.arguments)
+    }
+
+    fun testMissingUvExecutableFailsWithoutRunningAnyCommand() = runBlocking {
+        val executor = RecordingCommandExecutor()
+        val refresher = RecordingRefresher()
+        val installer = installerFor(executor, uvEnvironment(projectDirectory = projectDirectory, uv = null), refresher)
+
+        val result = installer.installDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.2")
+
+        assertTrue(result is BlenderPackageOperationResult.Failure)
+        assertTrue((result as BlenderPackageOperationResult.Failure).message.contains(interpreterPath.toString()))
+        assertNull(executor.executable)
+        assertEquals(0, refresher.calls)
+    }
+
+    fun testSuccessRefreshesSdkRoots() = runBlocking {
+        val refresher = RecordingRefresher()
+        val installer = installerFor(RecordingCommandExecutor(), pipEnvironment(), refresher)
+
+        installer.installDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.2")
+
+        assertEquals(1, refresher.calls)
     }
 
     fun testNonZeroExitUsesStandardErrorAsFailureDiagnostic() = runBlocking {
@@ -65,7 +131,8 @@ internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
                         standardError = "package installation failed",
                     )
             )
-        val installer = PlatformBlenderPythonPackageInstaller(executor)
+        val refresher = RecordingRefresher()
+        val installer = installerFor(executor, pipEnvironment(), refresher)
 
         val result = installer.installDevelopmentPackage(project, module, testSdk(), "fake-bpy-module-4.5")
 
@@ -73,24 +140,37 @@ internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
             BlenderPackageOperationResult.Failure("package installation failed"),
             result,
         )
+        assertEquals(0, refresher.calls)
     }
 
     fun testMissingInterpreterReturnsFailureWithoutExecutingCommand() = runBlocking {
         val executor = RecordingCommandExecutor()
-        val installer = PlatformBlenderPythonPackageInstaller(executor)
+        val installer = installerFor(executor, pipEnvironment())
         val sdk = ProjectJdkTable.getInstance().createSdk("Missing interpreter SDK", PythonSdkType.getInstance())
 
         val result = installer.installDevelopmentPackage(project, module, sdk, "fake-bpy-module-4.5")
 
         assertTrue(result is BlenderPackageOperationResult.Failure)
-        assertNull(executor.interpreterPath)
+        assertNull(executor.executable)
     }
+
+    private fun installerFor(
+        executor: RecordingCommandExecutor,
+        environment: BlenderStubPythonEnvironment,
+        refresher: SdkRootsRefresher = RecordingRefresher(),
+    ) = PlatformBlenderPythonPackageInstaller(executor, { _, _ -> environment }, refresher)
+
+    private fun pipEnvironment() =
+        BlenderStubPythonEnvironment(interpreterPath, isUvVirtualEnvironment = false, uvExecutable = null, uvProjectDirectory = null)
+
+    private fun uvEnvironment(projectDirectory: Path?, uv: Path? = uvExecutable) =
+        BlenderStubPythonEnvironment(interpreterPath, isUvVirtualEnvironment = true, uvExecutable = uv, uvProjectDirectory = projectDirectory)
 
     fun testSdk(): Sdk {
         val sdk = ProjectJdkTable.getInstance().createSdk("Package installer test SDK", PythonSdkType.getInstance())
         WriteAction.runAndWait<RuntimeException> {
             sdk.sdkModificator.apply {
-                homePath = "/test/python"
+                homePath = interpreterPath.toString()
                 commitChanges()
             }
         }
@@ -99,13 +179,21 @@ internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
 
     private class RecordingCommandExecutor(private val result: PythonPackageCommandResult = PythonPackageCommandResult(0, "", "")) :
         PythonPackageCommandExecutor {
-        var interpreterPath: Path? = null
+        var executable: Path? = null
         var arguments: List<String> = emptyList()
 
-        override suspend fun execute(interpreterPath: Path, arguments: List<String>): PythonPackageCommandResult {
-            this.interpreterPath = interpreterPath
+        override suspend fun execute(executable: Path, arguments: List<String>): PythonPackageCommandResult {
+            this.executable = executable
             this.arguments = arguments
             return result
+        }
+    }
+
+    private class RecordingRefresher : SdkRootsRefresher {
+        var calls = 0
+
+        override fun refresh(sdk: Sdk) {
+            calls++
         }
     }
 }
