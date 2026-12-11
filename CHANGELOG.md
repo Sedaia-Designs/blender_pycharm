@@ -4,10 +4,28 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added full code insight for large Blender API stub files. `.pyi` files up to 11,000 KB are now parsed, so completion and
+  Quick Documentation work on `bpy.types` without editing `idea.properties` or restarting the IDE.
+- Added Blender API stub installation for uv-created virtual environments, which do not include pip. uv projects record the
+  stubs with `uv add --dev`, keeping `pyproject.toml` and `uv.lock` in sync.
+- Added a warning before installing stubs when the interpreter's Python major.minor version differs from the Python bundled
+  with the target Blender version. Installation continues.
+- Added Blender 5.1 to the built-in version table, so it resolves to `fake-bpy-module-5.1` stubs and its bundled Python.
+
 ### Changed
 
+- Changing the target Blender version now installs the new stubs first and then removes every other `fake-bpy-module`
+  package, including ones the plugin did not install, while keeping unrelated packages.
 - Prepared stable releases for the default JetBrains Marketplace channel while keeping preview releases on `dev`.
 - Aligned the root Python project version with the plugin version, using Python's normalized prerelease spelling.
+
+### Fixed
+
+- Fixed stub installation failing in virtual environments without pip, such as those created by uv.
+- Fixed a failed stub replacement leaving the project without stubs. The previous package now stays until the new one is
+  installed, and files shared between stub versions are restored after older packages are removed.
 
 ## [1.0.0-beta.4]
 

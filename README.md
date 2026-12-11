@@ -18,7 +18,8 @@ The plugin currently targets PyCharm 2026.1 or newer and Blender 4.2 or newer.
   **Blender Versions** settings section.
 - Configure the active Blender installation, source folder, add-on symlink name, launch arguments, environment variables,
   and debugger preferences from **Project Blender Manager**.
-- Install version-matched Blender API stubs during project creation through the selected Python interpreter.
+- Install version-matched Blender API stubs during project creation or from the tool window, using uv for uv-managed
+  environments and pip otherwise. Large `.pyi` stub files keep full code insight without changing IDE settings.
 - Run or debug Blender with reload-on-save, script execution, add-on reload, and stop commands.
 - Run Blender extension commands with guided completion for built-in commands and options.
 - Build or validate an extension using project-relative or absolute source and output paths.
@@ -33,7 +34,8 @@ managed installation state and scanning more reliable.
 The beta is not yet production-hardened. Current limitations include:
 
 - Managed Blender installations cannot yet be updated in place.
-- Blender API stub integration and Python-version update workflows are not complete.
+- Python-version update workflows are not complete. The plugin warns when the interpreter's Python differs from the target
+  Blender's, but does not recreate the virtual environment.
 - Run and Debug integration still requires stabilization.
 - Managed Blender archives are not verified against published checksums.
 - Live Blender integration and platform-specific archive extraction are not fully covered by automated tests.
