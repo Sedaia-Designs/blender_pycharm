@@ -71,6 +71,8 @@
 
         <postStartupActivity implementation="com.sakurasedaia.blenderdevelopment.lib.services.ProjectConfigStartupLoader"/>
 
+        <fileEditor.fileSizeChecker implementation="com.sakurasedaia.blenderdevelopment.stubs.PyiStubFileSizeLimit"/>
+
         <directoryProjectGenerator implementation="com.sakurasedaia.blenderdevelopment.wizard.BlenderProjectDirectoryGenerator" />
 
         <configurationType implementation="com.sakurasedaia.blenderdevelopment.run.BlenderConfigurationType"/>
