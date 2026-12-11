@@ -17,6 +17,7 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.jetbrains.python.sdk.PythonSdkUtil
+import com.sakurasedaia.blenderdevelopment.lib.BlenderVersions
 import com.sakurasedaia.blenderdevelopment.lib.ErrorTypes
 import com.sakurasedaia.blenderdevelopment.logging.NotificationModal
 import com.sakurasedaia.blenderdevelopment.logging.PluginLogger
@@ -141,6 +142,7 @@ class BlenderStubInstallationService(private val project: Project) {
             notifications.sendWarning(message)
             return BlenderStubOperationStatus.UNSUPPORTED
         }
+        warnOnPythonVersionMismatch(sdk, blenderVersion)
 
         val previousRequirement = config.getInstalledStubRequirement().takeIf(String::isNotBlank)
         val shouldRemovePrevious = replaceExisting && previousRequirement != null && previousRequirement != requirement
@@ -212,6 +214,37 @@ class BlenderStubInstallationService(private val project: Project) {
                 BlenderStubOperationStatus.FAILED
             }
         }
+    }
+
+    /**
+     * Warns, without blocking installation, when the SDK's Python major.minor differs from the target Blender's bundled Python.
+     *
+     * @param sdk target Python SDK; its platform version string is typically `Python X.Y.Z`.
+     * @param blenderVersion requested Blender version.
+     */
+    private fun warnOnPythonVersionMismatch(sdk: Sdk, blenderVersion: String) {
+        val comparison =
+            BlenderStubPythonVersionCheck.compare(sdk.versionString, BlenderVersions.getPythonVersion(blenderVersion))
+        if (comparison !is BlenderStubPythonVersionComparison.Mismatch) return
+
+        val blenderMajorMinor = BlenderVersions.normalizeVersion(blenderVersion)
+        PluginLogger.getInstance(project)
+            .warn(
+                ErrorTypes.STUB_PYTHON_VERSION_MISMATCH.format(
+                    comparison.sdkMajorMinor,
+                    blenderMajorMinor,
+                    comparison.blenderMajorMinor,
+                )
+            )
+        NotificationModal.getInstance(project)
+            .sendWarning(
+                MessageBundle.message(
+                    "notification.blender.stubs.python.mismatch",
+                    comparison.sdkMajorMinor,
+                    blenderMajorMinor,
+                    comparison.blenderMajorMinor,
+                )
+            )
     }
 
     companion object {

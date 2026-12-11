@@ -9,6 +9,7 @@
 
 package com.sakurasedaia.blenderdevelopment.stubs
 
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -100,6 +101,21 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
 
         assertEquals(BlenderStubOperationStatus.FAILED, status)
         assertEquals("", config.getInstalledStubRequirement())
+    }
+
+    /** Verifies that a Python version mismatch warns without blocking installation. */
+    fun testPythonVersionMismatchDoesNotBlockInstallation() = runBlocking {
+        val sdk = testSdk()
+        val modificator = sdk.sdkModificator
+        modificator.versionString = "Python 3.14.0"
+        edtWriteAction { modificator.commitChanges() }
+        assertEquals("Python 3.14.0", sdk.versionString)
+
+        val status = service.installForGeneratedProject(module, sdk, "4.2")
+
+        assertEquals(BlenderStubOperationStatus.INSTALLED, status)
+        assertEquals(listOf("install:fake-bpy-module-4.2"), installer.operations)
+        assertEquals("fake-bpy-module-4.2", config.getInstalledStubRequirement())
     }
 
     /** Creates a lightweight Python SDK for installer-boundary tests. */

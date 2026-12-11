@@ -117,6 +117,7 @@ enum class ErrorTypes(private val message: String, private val exceptionFactory:
     STUB_UNINSTALL_FAILED("[BL-503]: Failed to uninstall Blender stub package {0}: {1}", ::IllegalStateException),
     STUB_METADATA_FAILED("[BL-504]: Failed to retrieve metadata for Blender stub package {0}: {1}", ::IllegalStateException),
     STUB_INSTALL_FAILED("[BL-505]: Failed to install Blender stub package {0}: {1}", ::IllegalStateException),
+    STUB_PYTHON_VERSION_MISMATCH("[BL-506]: Interpreter Python {0} differs from Blender {1} bundled Python {2}."),
 
     // Auth Failures [BL-600]
     RETRIEVE_AUTH_FAILURE("[BL-600]: Could not retrieve a valid authentication signature", ::AuthenticationException),
