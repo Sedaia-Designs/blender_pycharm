@@ -54,6 +54,6 @@ class BlenderVersionCacheTest : BasePlatformTestCase() {
         cache.clear()
 
         assertFalse(cache.hasCachedVersions())
-        assertEquals(listOf("4.2", "4.5", "5.2"), cache.getVersionTable().map { it.blMajorMinor })
+        assertEquals(listOf("4.2", "4.5", "5.1", "5.2"), cache.getVersionTable().map { it.blMajorMinor })
     }
 }
