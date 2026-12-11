@@ -3,10 +3,10 @@
 > [!IMPORTANT]
 > This GitHub repository is a read-only mirror. Development happens on the project's Forgejo instance: [git.sedaia-designs.org/Sedaia-Designs/blender_pycharm](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm).
 
-Please direct all development and support to the Forgejo repository:
+All development happens on the Forgejo repository:
 
-- **Issues and feature requests:** open them in the [Forgejo issue tracker](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues). Issues opened on GitHub may not be seen.
-- **Contributions:** open pull requests against the [Forgejo repository](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm). Pull requests opened on GitHub cannot be merged here, because this mirror is overwritten from Forgejo.
+- **Contributions:** external contributions are not accepted at this time. Pull requests opened on GitHub will not be merged, because this mirror is overwritten from Forgejo.
+- **Issues and feature requests:** the project is tracked in the [Forgejo issue tracker](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues). Accounts on that Forgejo instance are created by its administrators only; public registration is closed. Issues opened on GitHub may not be seen.
 - **Releases and changelog:** the latest releases are published on [Forgejo](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/releases), and release notes are in the [changelog](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/src/branch/main/CHANGELOG.md).
 - **Documentation:** the full project README is on [Forgejo](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm).
 

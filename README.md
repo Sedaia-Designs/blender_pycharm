@@ -51,7 +51,7 @@ The [Blender Development documentation](https://docs.blender-development.sakura-
 - [Troubleshooting](https://docs.blender-development.sakura-sedaia.tech/guides/troubleshooting/)
 - [Contributing and building from source](https://docs.blender-development.sakura-sedaia.tech/development/contributing/)
 
-Release changes are recorded in the [changelog](CHANGELOG.md). Bugs and feature requests can be submitted through the [Forgejo issue tracker](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues). Copies on GitHub and GitLab are mirrors; please open issues and pull requests on Forgejo.
+Release changes are recorded in the [changelog](CHANGELOG.md). Bugs and feature requests are tracked in the [Forgejo issue tracker](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues). External contributions are not accepted at this time, and accounts on the Forgejo instance are created by its administrators only. Copies on GitHub and GitLab are mirrors; pull requests opened there will not be merged.
 
 ## Local GitHub CI validation
 
