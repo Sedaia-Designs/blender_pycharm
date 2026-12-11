@@ -118,6 +118,11 @@ enum class ErrorTypes(private val message: String, private val exceptionFactory:
     STUB_METADATA_FAILED("[BL-504]: Failed to retrieve metadata for Blender stub package {0}: {1}", ::IllegalStateException),
     STUB_INSTALL_FAILED("[BL-505]: Failed to install Blender stub package {0}: {1}", ::IllegalStateException),
     STUB_PYTHON_VERSION_MISMATCH("[BL-506]: Interpreter Python {0} differs from Blender {1} bundled Python {2}."),
+    STUB_LIST_FAILED("[BL-507]: Failed to list installed packages while removing stale Blender stubs: {0}", ::IllegalStateException),
+    STUB_REPAIR_FAILED(
+        "[BL-508]: Failed to reinstall Blender stub package {0} after removing stale stubs: {1}",
+        ::IllegalStateException,
+    ),
 
     // Auth Failures [BL-600]
     RETRIEVE_AUTH_FAILURE("[BL-600]: Could not retrieve a valid authentication signature", ::AuthenticationException),

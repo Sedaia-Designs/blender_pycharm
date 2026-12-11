@@ -120,6 +120,17 @@ object BlenderVersions {
                     ),
             ),
             BlenderVersion(
+                installName = "Blender 5.1.2",
+                blVersionList = listOf(5, 1, 2),
+                pyVersionList = listOf(3, 13, 9),
+                compatWithOs =
+                    mapOf(
+                        "windows" to listOf("x64", "arm64"),
+                        "macos" to listOf("arm64"),
+                        "linux" to listOf("x64"),
+                    ),
+            ),
+            BlenderVersion(
                 installName = "Blender 5.2.0",
                 blVersionList = listOf(5, 2, 0),
                 pyVersionList = listOf(3, 13, 13),

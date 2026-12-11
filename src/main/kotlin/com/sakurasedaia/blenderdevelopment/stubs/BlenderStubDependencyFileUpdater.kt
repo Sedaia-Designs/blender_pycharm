@@ -25,6 +25,27 @@ internal object BlenderStubDependencyFileUpdater {
         VfsUtil.saveText(pyprojectFile, updateContent(VfsUtil.loadText(pyprojectFile), targetRequirement))
     }
 
+    /**
+     * Returns every requirement listed in `[dependency-groups] dev`, merging duplicate `dev` entries.
+     *
+     * @param content `pyproject.toml` text.
+     * @return requirements in declaration order, without duplicates; empty when the group is absent.
+     */
+    fun devGroupRequirements(content: String): List<String> {
+        val dependencyGroupHeader = dependencyGroupHeaderPattern.find(content) ?: return emptyList()
+        val sectionStart = dependencyGroupHeader.range.last + 1
+        val sectionEnd = tableHeaderPattern.find(content, sectionStart)?.range?.first ?: content.length
+        return requirementsIn(devGroupPattern.findAll(content.substring(sectionStart, sectionEnd)).toList())
+    }
+
+    private fun requirementsIn(devGroups: List<MatchResult>): List<String> =
+        devGroups
+            .asSequence()
+            .flatMap { match -> quotedRequirementPattern.findAll(match.groupValues[1]) }
+            .map { it.groupValues[1] }
+            .distinct()
+            .toList()
+
     fun updateContent(content: String, targetRequirement: String): String {
         val dependencyGroupHeader = dependencyGroupHeaderPattern.find(content)
         if (dependencyGroupHeader != null) {
@@ -33,14 +54,7 @@ internal object BlenderStubDependencyFileUpdater {
             val section = content.substring(sectionStart, sectionEnd)
             val existingDevGroups = devGroupPattern.findAll(section).toList()
             if (existingDevGroups.isNotEmpty()) {
-                val retainedRequirements =
-                    existingDevGroups
-                        .asSequence()
-                        .flatMap { match -> quotedRequirementPattern.findAll(match.groupValues[1]) }
-                        .map { it.groupValues[1] }
-                        .filterNot { it.startsWith("fake-bpy-module-") }
-                        .distinct()
-                        .toList()
+                val retainedRequirements = requirementsIn(existingDevGroups).filterNot(FakeBpyPackageNames::isStubPackage)
                 val requirements =
                     (listOf(targetRequirement) + retainedRequirements).joinToString(", ") { requirement -> "\"$requirement\"" }
                 val updatedSection = StringBuilder(section)

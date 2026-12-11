@@ -15,7 +15,7 @@ import org.junit.Test
 
 /** Tests registry-backed Blender-to-stub requirement resolution. */
 class BlenderStubRequirementResolverTest {
-    /** Verifies registry defaults and the additional supported 5.1 mapping. */
+    /** Verifies registry defaults, including the 5.1 row. */
     @Test
     fun resolvesOnlyVerifiedVersionSpecificPackages() {
         assertEquals("fake-bpy-module-4.2", BlenderStubRequirementResolver.resolve("4.2"))

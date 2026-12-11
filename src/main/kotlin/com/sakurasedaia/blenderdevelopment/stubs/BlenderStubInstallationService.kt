@@ -91,9 +91,10 @@ class BlenderStubInstallationService(private val project: Project) {
         }
 
     /**
-     * Replaces the recorded stub package after the target Blender version changes.
+     * Replaces the installed stub package after the target Blender version changes.
      *
-     * The target requirement is resolved before removal so unsupported versions cannot remove a working package.
+     * The target is resolved and installed before anything is removed, so an unsupported version or a failed install keeps the working
+     * package.
      *
      * @param module project Python module.
      * @param sdk Python SDK assigned to the module.
@@ -118,12 +119,12 @@ class BlenderStubInstallationService(private val project: Project) {
     }
 
     /**
-     * Performs installation or ordered uninstall/install replacement.
+     * Installs the target, records it, then removes every other `fake-bpy-module*` distribution.
      *
      * @param module project Python module.
      * @param sdk target Python SDK.
      * @param blenderVersion requested Blender version.
-     * @param replaceExisting whether the recorded previous package should be removed first.
+     * @param replaceExisting whether this is a user-requested replacement, which reports success with a notification.
      * @return final operation status.
      */
     private suspend fun installOrReplace(
@@ -144,76 +145,128 @@ class BlenderStubInstallationService(private val project: Project) {
         }
         warnOnPythonVersionMismatch(sdk, blenderVersion)
 
-        val previousRequirement = config.getInstalledStubRequirement().takeIf(String::isNotBlank)
-        val shouldRemovePrevious = replaceExisting && previousRequirement != null && previousRequirement != requirement
-        // TODO(V1): Make replacement transactional so a failed install preserves or restores the previously working requirement.
-        if (shouldRemovePrevious) {
-            when (
-                val uninstallResult =
-                    packageInstaller.uninstallDevelopmentPackage(
-                        project,
-                        module,
-                        sdk,
-                        previousRequirement,
-                    )
-            ) {
-                is BlenderPackageOperationResult.Success -> config.setInstalledStubRequirement("")
-                is BlenderPackageOperationResult.Failure -> {
-                    val message =
-                        MessageBundle.message(
-                            "notification.blender.stubs.uninstall.failed",
-                            previousRequirement,
-                            uninstallResult.message,
-                        )
-                    logger.warn(ErrorTypes.STUB_UNINSTALL_FAILED.format(previousRequirement, uninstallResult.message))
-                    notifications.sendError(message)
-                    return BlenderStubOperationStatus.FAILED
+        // Install first: a failed install leaves the previous package and the recorded requirement untouched.
+        val installResult = packageInstaller.installDevelopmentPackage(project, module, sdk, requirement)
+        if (installResult is BlenderPackageOperationResult.Failure) {
+            val message = MessageBundle.message("notification.blender.stubs.install.failed", requirement, installResult.message)
+            logger.warn(ErrorTypes.STUB_INSTALL_FAILED.format(requirement, installResult.message))
+            notifications.sendError(message)
+            return BlenderStubOperationStatus.FAILED
+        }
+        val recordedInProjectMetadata = (installResult as BlenderPackageOperationResult.Success).recordedInProjectMetadata
+
+        config.setInstalledStubRequirement(requirement)
+        try {
+            if (!recordedInProjectMetadata) {
+                edtWriteAction {
+                    BlenderStubDependencyFileUpdater.update(project, requirement)
                 }
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            val message =
+                MessageBundle.message(
+                    "notification.blender.stubs.metadata.failed",
+                    requirement,
+                    exception.message ?: exception.javaClass.simpleName,
+                )
+            logger.warn(
+                ErrorTypes.STUB_METADATA_FAILED.format(requirement, exception.message ?: exception.javaClass.simpleName),
+                exception,
+            )
+            notifications.sendWarning(message)
+        }
+
+        return when (removeStaleStubPackages(sdk, requirement, recordedInProjectMetadata)) {
+            StaleStubCleanup.TARGET_DAMAGED -> BlenderStubOperationStatus.FAILED
+            StaleStubCleanup.REMOVED -> {
+                if (replaceExisting) notifications.sendInfo(MessageBundle.message("notification.blender.stubs.install.succeeded", requirement))
+                BlenderStubOperationStatus.UPDATED
+            }
+            StaleStubCleanup.NOTHING_REMOVED -> {
+                if (replaceExisting) notifications.sendInfo(MessageBundle.message("notification.blender.stubs.install.succeeded", requirement))
+                BlenderStubOperationStatus.INSTALLED
+            }
+        }
+    }
+
+    /**
+     * Removes every `fake-bpy-module*` distribution other than the target, then reinstalls the target.
+     *
+     * Stub packages for different Blender versions install into the same `bpy-stubs` folders, so uninstalling an older one deletes files
+     * the target needs. The reinstall restores them. Failures other than the reinstall are reported and leave the target usable.
+     *
+     * @param sdk target Python SDK.
+     * @param requirement the requirement that was just installed.
+     * @param recordedInProjectMetadata whether uv manages `pyproject.toml`, so stale declarations must be removed through uv.
+     * @return cleanup outcome.
+     */
+    private suspend fun removeStaleStubPackages(
+        sdk: Sdk,
+        requirement: String,
+        recordedInProjectMetadata: Boolean,
+    ): StaleStubCleanup {
+        val logger = PluginLogger.getInstance(project)
+        val notifications = NotificationModal.getInstance(project)
+        fun isStale(name: String) = FakeBpyPackageNames.isStubPackage(name) && !FakeBpyPackageNames.isSamePackage(name, requirement)
+        fun reportRemovalFailure(name: String, diagnostic: String) {
+            logger.warn(ErrorTypes.STUB_UNINSTALL_FAILED.format(name, diagnostic))
+            notifications.sendWarning(MessageBundle.message("notification.blender.stubs.uninstall.failed", name, diagnostic))
+        }
+
+        if (recordedInProjectMetadata) {
+            when (val declared = packageInstaller.listDeclaredDevelopmentPackages(project, sdk)) {
+                is BlenderPackageListResult.Success ->
+                    declared.names.filter(::isStale).forEach { staleRequirement ->
+                        val result = packageInstaller.removeFromProjectMetadata(project, sdk, staleRequirement)
+                        if (result is BlenderPackageOperationResult.Failure) reportRemovalFailure(staleRequirement, result.message)
+                    }
+                is BlenderPackageListResult.Failure -> reportListFailure(requirement, declared.message)
             }
         }
 
-        return when (val installResult = packageInstaller.installDevelopmentPackage(project, module, sdk, requirement)) {
-            is BlenderPackageOperationResult.Success -> {
-                config.setInstalledStubRequirement(requirement)
-                try {
-                    if (!installResult.recordedInProjectMetadata) {
-                        edtWriteAction {
-                            BlenderStubDependencyFileUpdater.update(project, requirement)
-                        }
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (exception: Exception) {
-                    val message =
-                        MessageBundle.message(
-                            "notification.blender.stubs.metadata.failed",
-                            requirement,
-                            exception.message ?: exception.javaClass.simpleName,
-                        )
-                    logger.warn(
-                        ErrorTypes.STUB_METADATA_FAILED.format(requirement, exception.message ?: exception.javaClass.simpleName),
-                        exception,
-                    )
-                    notifications.sendWarning(message)
+        val staleNames =
+            when (val installed = packageInstaller.listInstalledPackages(project, sdk)) {
+                is BlenderPackageListResult.Success -> installed.names.filter(::isStale).distinctBy(FakeBpyPackageNames::normalize)
+                is BlenderPackageListResult.Failure -> {
+                    reportListFailure(requirement, installed.message)
+                    return StaleStubCleanup.NOTHING_REMOVED
                 }
-                val status = if (shouldRemovePrevious) BlenderStubOperationStatus.UPDATED else BlenderStubOperationStatus.INSTALLED
-                if (replaceExisting) {
-                    notifications.sendInfo(MessageBundle.message("notification.blender.stubs.install.succeeded", requirement))
-                }
-                status
             }
-            is BlenderPackageOperationResult.Failure -> {
-                val message =
-                    MessageBundle.message(
-                        "notification.blender.stubs.install.failed",
-                        requirement,
-                        installResult.message,
-                    )
-                logger.warn(ErrorTypes.STUB_INSTALL_FAILED.format(requirement, installResult.message))
-                notifications.sendError(message)
-                BlenderStubOperationStatus.FAILED
-            }
+        if (staleNames.isEmpty()) return StaleStubCleanup.NOTHING_REMOVED
+
+        staleNames.forEach { name ->
+            val result = packageInstaller.uninstallPackage(project, sdk, name)
+            if (result is BlenderPackageOperationResult.Failure) reportRemovalFailure(name, result.message)
         }
+
+        val repair = packageInstaller.reinstallPackage(project, sdk, requirement)
+        if (repair is BlenderPackageOperationResult.Failure) {
+            logger.warn(ErrorTypes.STUB_REPAIR_FAILED.format(requirement, repair.message))
+            notifications.sendError(MessageBundle.message("notification.blender.stubs.repair.failed", requirement, repair.message))
+            return StaleStubCleanup.TARGET_DAMAGED
+        }
+        return StaleStubCleanup.REMOVED
+    }
+
+    /**
+     * Reports that stale stubs could not be looked up; the target stays installed.
+     *
+     * @param requirement the requirement that was just installed.
+     * @param diagnostic tool diagnostic.
+     */
+    private fun reportListFailure(requirement: String, diagnostic: String) {
+        PluginLogger.getInstance(project).warn(ErrorTypes.STUB_LIST_FAILED.format(diagnostic))
+        NotificationModal.getInstance(project)
+            .sendWarning(MessageBundle.message("notification.blender.stubs.list.failed", requirement, diagnostic))
+    }
+
+    /** Outcome of removing stale stub distributions after the target was installed. */
+    private enum class StaleStubCleanup {
+        NOTHING_REMOVED,
+        REMOVED,
+        TARGET_DAMAGED,
     }
 
     /**

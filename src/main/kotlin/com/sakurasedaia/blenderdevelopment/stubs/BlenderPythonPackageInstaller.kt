@@ -16,6 +16,7 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.vfs.VfsUtil
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,14 @@ internal sealed interface BlenderPackageOperationResult {
     data class Failure(val message: String) : BlenderPackageOperationResult
 }
 
+/** Result of listing package names from an environment or from project metadata. */
+internal sealed interface BlenderPackageListResult {
+    /** @property names distribution names or requirements, in the spelling the source reported. */
+    data class Success(val names: List<String>) : BlenderPackageListResult
+
+    data class Failure(val message: String) : BlenderPackageListResult
+}
+
 internal data class PythonPackageCommandResult(
     val exitCode: Int,
     val standardOutput: String,
@@ -50,10 +59,10 @@ internal fun interface SdkRootsRefresher {
     fun refresh(sdk: Sdk)
 }
 
-/** Isolates PyCharm package-management APIs used for Blender linting dependencies. */
+/** Isolates the package-manager commands used for Blender linting dependencies. */
 internal interface BlenderPythonPackageInstaller {
     /**
-     * Installs a development-only package into the supplied Python SDK.
+     * Installs a development-only package into the supplied Python SDK, recording it in project metadata when the tool does so.
      *
      * @param project project that owns the Python environment.
      * @param module Python module whose dependency metadata should be updated.
@@ -69,20 +78,52 @@ internal interface BlenderPythonPackageInstaller {
     ): BlenderPackageOperationResult
 
     /**
-     * Removes a previously installed development-only package from the supplied Python SDK.
+     * Lists the distributions installed in the SDK's environment, as reported by the package tool.
      *
      * @param project project that owns the Python environment.
-     * @param module Python module whose dependency metadata should be updated.
+     * @param sdk target Python SDK.
+     * @return installed distribution names, or a failure.
+     */
+    suspend fun listInstalledPackages(project: Project, sdk: Sdk): BlenderPackageListResult
+
+    /**
+     * Lists the development requirements that uv manages in the project's `pyproject.toml`.
+     *
+     * @param project project that owns the Python environment.
+     * @param sdk target Python SDK.
+     * @return declared requirements; empty when the environment is not a uv project, because then the plugin edits the file itself.
+     */
+    suspend fun listDeclaredDevelopmentPackages(project: Project, sdk: Sdk): BlenderPackageListResult
+
+    /**
+     * Removes a development requirement from uv-managed project metadata without touching the environment.
+     *
+     * @param project project that owns the Python environment.
+     * @param sdk target Python SDK.
+     * @param requirement requirement or distribution name to remove.
+     * @return success, including a no-op when the environment is not a uv project, or a failure.
+     */
+    suspend fun removeFromProjectMetadata(project: Project, sdk: Sdk, requirement: String): BlenderPackageOperationResult
+
+    /**
+     * Uninstalls a distribution from the SDK's environment only. Uninstalling an absent distribution succeeds.
+     *
+     * @param project project that owns the Python environment.
+     * @param sdk target Python SDK.
+     * @param name distribution name.
+     * @return success or failure.
+     */
+    suspend fun uninstallPackage(project: Project, sdk: Sdk, name: String): BlenderPackageOperationResult
+
+    /**
+     * Reinstalls a requirement into the SDK's environment without dependencies, restoring files that another uninstall removed.
+     *
+     * @param project project that owns the Python environment.
      * @param sdk target Python SDK.
      * @param requirement exact package requirement.
-     * @return project-owned success or failure result.
+     * @return success or failure.
      */
-    suspend fun uninstallDevelopmentPackage(
-        project: Project,
-        module: Module,
-        sdk: Sdk,
-        requirement: String,
-    ): BlenderPackageOperationResult
+    suspend fun reinstallPackage(project: Project, sdk: Sdk, requirement: String): BlenderPackageOperationResult
 }
 
 /** A resolved package command: the executable, its arguments, and whether it records the requirement in `pyproject.toml`. */
@@ -92,7 +133,13 @@ internal data class PythonPackageCommand(
     val recordsInProjectMetadata: Boolean,
 )
 
-/** Chooses the package command for an environment: uv for uv-created environments, pip otherwise. */
+/**
+ * Chooses package commands: uv for uv-created environments, pip otherwise. Every planner returns `null` when the environment needs uv but
+ * uv cannot be found.
+ *
+ * Only [install] and [removeFromProjectMetadata] use uv's project mode. The others act on the environment through `uv pip`, because
+ * project-mode commands other than `uv add` sync exactly and would remove every package the user installed without declaring it.
+ */
 internal object PythonPackageCommandPlanner {
     private val pipPrefix = listOf("-m", "pip", "--disable-pip-version-check")
 
@@ -101,7 +148,7 @@ internal object PythonPackageCommandPlanner {
      *
      * @param environment the detected environment.
      * @param requirement exact package requirement.
-     * @return the command, or `null` when the environment needs uv but uv cannot be found.
+     * @return the command, or `null` when uv is required but missing.
      */
     fun install(environment: BlenderStubPythonEnvironment, requirement: String): PythonPackageCommand? =
         plan(
@@ -112,23 +159,85 @@ internal object PythonPackageCommandPlanner {
         )
 
     /**
-     * Plans an uninstall command.
+     * Plans removal of a requirement from uv project metadata. `--no-sync` keeps uv from syncing the environment exactly.
+     *
+     * @param environment the detected environment.
+     * @param requirement requirement or distribution name.
+     * @return the command, or `null` when the environment is not a uv project or uv is missing.
+     */
+    fun removeFromProjectMetadata(environment: BlenderStubPythonEnvironment, requirement: String): PythonPackageCommand? {
+        val projectDirectory = environment.uvProjectDirectory ?: return null
+        val uv = environment.uvExecutable ?: return null
+        return PythonPackageCommand(
+            uv,
+            listOf("remove", "--dev", "--no-sync", "--project", projectDirectory.toString(), requirement),
+            recordsInProjectMetadata = true,
+        )
+    }
+
+    /**
+     * Plans an environment-only uninstall command.
+     *
+     * @param environment the detected environment.
+     * @param name distribution name.
+     * @return the command, or `null` when uv is required but missing.
+     */
+    fun uninstall(environment: BlenderStubPythonEnvironment, name: String): PythonPackageCommand? =
+        plan(
+            environment,
+            uvProjectArguments = null,
+            uvPipArguments = listOf("pip", "uninstall", "--python", environment.interpreterPath.toString(), name),
+            pipArguments = pipPrefix + listOf("uninstall", "--yes", name),
+        )
+
+    /**
+     * Plans a command that lists installed distributions as `name==version` lines.
+     *
+     * @param environment the detected environment.
+     * @return the command, or `null` when uv is required but missing.
+     */
+    fun listInstalled(environment: BlenderStubPythonEnvironment): PythonPackageCommand? =
+        plan(
+            environment,
+            uvProjectArguments = null,
+            uvPipArguments = listOf("pip", "list", "--python", environment.interpreterPath.toString(), "--format", "freeze"),
+            pipArguments = pipPrefix + listOf("list", "--format", "freeze"),
+        )
+
+    /**
+     * Plans a reinstall without dependencies.
      *
      * @param environment the detected environment.
      * @param requirement exact package requirement.
-     * @return the command, or `null` when the environment needs uv but uv cannot be found.
+     * @return the command, or `null` when uv is required but missing.
      */
-    fun uninstall(environment: BlenderStubPythonEnvironment, requirement: String): PythonPackageCommand? =
+    fun reinstall(environment: BlenderStubPythonEnvironment, requirement: String): PythonPackageCommand? =
         plan(
             environment,
-            uvProjectArguments = { projectDirectory -> listOf("remove", "--dev", "--project", projectDirectory.toString(), requirement) },
-            uvPipArguments = listOf("pip", "uninstall", "--python", environment.interpreterPath.toString(), requirement),
-            pipArguments = pipPrefix + listOf("uninstall", "--yes", requirement),
+            uvProjectArguments = null,
+            uvPipArguments =
+                listOf("pip", "install", "--reinstall", "--no-deps", "--python", environment.interpreterPath.toString(), requirement),
+            pipArguments = pipPrefix + listOf("install", "--force-reinstall", "--no-deps", requirement),
         )
+
+    /**
+     * Parses `name==version` lines from a freeze-format listing.
+     *
+     * @param output command standard output.
+     * @return distribution names; editable (`-e`) and comment lines are skipped.
+     */
+    fun parseFreezeOutput(output: String): List<String> =
+        output
+            .lineSequence()
+            .map(String::trim)
+            .filter { line -> line.isNotEmpty() && !line.startsWith("#") && !line.startsWith("-") }
+            .map(FakeBpyPackageNames::requirementName)
+            .filter(String::isNotEmpty)
+            .toList()
 
     private fun plan(
         environment: BlenderStubPythonEnvironment,
-        uvProjectArguments: (Path) -> List<String>,
+        uvProjectArguments: ((Path) -> List<String>)?,
         uvPipArguments: List<String>,
         pipArguments: List<String>,
     ): PythonPackageCommand? {
@@ -137,7 +246,7 @@ internal object PythonPackageCommandPlanner {
         }
         val uv = environment.uvExecutable ?: return null
         val projectDirectory = environment.uvProjectDirectory
-        return if (projectDirectory != null) {
+        return if (projectDirectory != null && uvProjectArguments != null) {
             PythonPackageCommand(uv, uvProjectArguments(projectDirectory), recordsInProjectMetadata = true)
         } else {
             PythonPackageCommand(uv, uvPipArguments, recordsInProjectMetadata = false)
@@ -158,54 +267,109 @@ internal class PlatformBlenderPythonPackageInstaller(
         module: Module,
         sdk: Sdk,
         requirement: String,
-    ): BlenderPackageOperationResult = execute(project, sdk) { environment -> PythonPackageCommandPlanner.install(environment, requirement) }
+    ): BlenderPackageOperationResult =
+        runPackageChange(project, sdk) { environment -> PythonPackageCommandPlanner.install(environment, requirement) }
 
-    /** Removes the requirement from the SDK when present. */
-    override suspend fun uninstallDevelopmentPackage(
+    /** Lists installed distributions through `pip list` or `uv pip list`. */
+    override suspend fun listInstalledPackages(project: Project, sdk: Sdk): BlenderPackageListResult =
+        when (val outcome = run(project, sdk, PythonPackageCommandPlanner::listInstalled)) {
+            is CommandOutcome.Completed -> BlenderPackageListResult.Success(PythonPackageCommandPlanner.parseFreezeOutput(outcome.output))
+            is CommandOutcome.Failed -> BlenderPackageListResult.Failure(outcome.message)
+        }
+
+    /** Reads the `[dependency-groups] dev` requirements from the uv project's `pyproject.toml` on disk. */
+    override suspend fun listDeclaredDevelopmentPackages(project: Project, sdk: Sdk): BlenderPackageListResult =
+        try {
+            val environment = detect(project, sdk) ?: return BlenderPackageListResult.Success(emptyList())
+            val pyprojectFile = environment.uvProjectDirectory?.resolve("pyproject.toml")
+            val requirements =
+                runInterruptible(Dispatchers.IO) {
+                    if (pyprojectFile == null || !Files.isRegularFile(pyprojectFile)) emptyList()
+                    else BlenderStubDependencyFileUpdater.devGroupRequirements(Files.readString(pyprojectFile))
+                }
+            BlenderPackageListResult.Success(requirements)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            BlenderPackageListResult.Failure(exception.message ?: exception.javaClass.simpleName)
+        }
+
+    /** Runs `uv remove --dev --no-sync` for uv projects; succeeds without running anything otherwise. */
+    override suspend fun removeFromProjectMetadata(project: Project, sdk: Sdk, requirement: String): BlenderPackageOperationResult {
+        val environment = detect(project, sdk)
+        if (environment != null && environment.uvProjectDirectory == null) return BlenderPackageOperationResult.Success()
+        return runPackageChange(project, sdk, refreshRoots = false) { detected ->
+            PythonPackageCommandPlanner.removeFromProjectMetadata(detected, requirement)
+        }
+    }
+
+    /** Uninstalls the distribution from the environment only. */
+    override suspend fun uninstallPackage(project: Project, sdk: Sdk, name: String): BlenderPackageOperationResult =
+        runPackageChange(project, sdk) { environment -> PythonPackageCommandPlanner.uninstall(environment, name) }
+
+    /** Reinstalls the requirement without dependencies. */
+    override suspend fun reinstallPackage(project: Project, sdk: Sdk, requirement: String): BlenderPackageOperationResult =
+        runPackageChange(project, sdk) { environment -> PythonPackageCommandPlanner.reinstall(environment, requirement) }
+
+    private suspend fun runPackageChange(
         project: Project,
-        module: Module,
         sdk: Sdk,
-        requirement: String,
-    ): BlenderPackageOperationResult = execute(project, sdk) { environment -> PythonPackageCommandPlanner.uninstall(environment, requirement) }
+        refreshRoots: Boolean = true,
+        planCommand: (BlenderStubPythonEnvironment) -> PythonPackageCommand?,
+    ): BlenderPackageOperationResult =
+        when (val outcome = run(project, sdk, planCommand)) {
+            is CommandOutcome.Completed -> {
+                if (refreshRoots) sdkRootsRefresher.refresh(sdk)
+                BlenderPackageOperationResult.Success(recordedInProjectMetadata = outcome.command.recordsInProjectMetadata)
+            }
+            is CommandOutcome.Failed -> BlenderPackageOperationResult.Failure(outcome.message)
+        }
 
-    private suspend fun execute(
+    /** Detects the environment, or returns `null` when the SDK has no interpreter path. */
+    private suspend fun detect(project: Project, sdk: Sdk): BlenderStubPythonEnvironment? {
+        val homePath = sdk.homePath?.takeIf(String::isNotBlank) ?: return null
+        return runInterruptible(Dispatchers.IO) { environmentDetector(Path.of(homePath), project.basePath?.let(Path::of)) }
+    }
+
+    private suspend fun run(
         project: Project,
         sdk: Sdk,
         planCommand: (BlenderStubPythonEnvironment) -> PythonPackageCommand?,
-    ): BlenderPackageOperationResult {
-        val homePath =
-            sdk.homePath?.takeIf(String::isNotBlank)
-                ?: return BlenderPackageOperationResult.Failure(MessageBundle.message("notification.blender.stubs.interpreter.missing"))
-
-        return try {
+    ): CommandOutcome =
+        try {
             val environment =
-                runInterruptible(Dispatchers.IO) { environmentDetector(Path.of(homePath), project.basePath?.let(Path::of)) }
+                detect(project, sdk)
+                    ?: return CommandOutcome.Failed(MessageBundle.message("notification.blender.stubs.interpreter.missing"))
             val command =
                 planCommand(environment)
-                    ?: return BlenderPackageOperationResult.Failure(
+                    ?: return CommandOutcome.Failed(
                         MessageBundle.message("notification.blender.stubs.uv.missing", environment.interpreterPath.toString())
                     )
 
             val result = commandExecutor.execute(command.executable, command.arguments)
             if (result.exitCode == 0) {
-                sdkRootsRefresher.refresh(sdk)
-                BlenderPackageOperationResult.Success(recordedInProjectMetadata = command.recordsInProjectMetadata)
+                CommandOutcome.Completed(command, result.standardOutput)
             } else {
                 val diagnostic =
                     sequenceOf(result.standardError, result.standardOutput).map(String::trim).firstOrNull(String::isNotEmpty)
                         ?: MessageBundle.message("notification.blender.stubs.command.exit", result.exitCode.toString())
-                BlenderPackageOperationResult.Failure(diagnostic.take(MAX_DIAGNOSTIC_LENGTH))
+                CommandOutcome.Failed(diagnostic.take(MAX_DIAGNOSTIC_LENGTH))
             }
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
-            BlenderPackageOperationResult.Failure(
+            CommandOutcome.Failed(
                 MessageBundle.message(
                     "notification.blender.stubs.command.failed",
                     exception.message ?: exception.javaClass.simpleName,
                 )
             )
         }
+
+    private sealed interface CommandOutcome {
+        data class Completed(val command: PythonPackageCommand, val output: String) : CommandOutcome
+
+        data class Failed(val message: String) : CommandOutcome
     }
 
     private companion object {

@@ -36,15 +36,16 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         service = BlenderStubInstallationService(project).withPackageInstaller(installer)
     }
 
-    /** Verifies that replacement removes the old package before installing the target package. */
-    fun testChangedVersionUninstallsPreviousRequirementBeforeInstallingNewRequirement() = runBlocking {
+    /** Verifies install-first replacement: install, list, remove the stale package, then repair the target. */
+    fun testChangedVersionInstallsTargetBeforeRemovingPreviousPackage() = runBlocking {
         config.setInstalledStubRequirement("fake-bpy-module-4.2")
+        installer.installed += listOf("fake-bpy-module-4-2", "fake-bpy-module-4-5")
 
         val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
 
         assertEquals(BlenderStubOperationStatus.UPDATED, status)
         assertEquals(
-            listOf("uninstall:fake-bpy-module-4.2", "install:fake-bpy-module-4.5"),
+            listOf("install:fake-bpy-module-4.5", "list", "uninstall:fake-bpy-module-4-2", "reinstall:fake-bpy-module-4.5"),
             installer.operations,
         )
         assertEquals("fake-bpy-module-4.5", config.getInstalledStubRequirement())
@@ -53,12 +54,13 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
     /** Verifies that a registry override replaces the previous version-specific package. */
     fun testRegistryOverrideReplacesPreviousRequirement() = runBlocking {
         config.setInstalledStubRequirement("fake-bpy-module-4.5")
+        installer.installed += listOf("fake-bpy-module-4-5")
 
         val status = service.replaceForChangedVersion(module, testSdk(), "5.2")
 
         assertEquals(BlenderStubOperationStatus.UPDATED, status)
         assertEquals(
-            listOf("uninstall:fake-bpy-module-4.5", "install:fake-bpy-module-latest"),
+            listOf("install:fake-bpy-module-latest", "list", "uninstall:fake-bpy-module-4-5", "reinstall:fake-bpy-module-latest"),
             installer.operations,
         )
         assertEquals("fake-bpy-module-latest", config.getInstalledStubRequirement())
@@ -75,9 +77,93 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         assertEquals("fake-bpy-module-4.5", config.getInstalledStubRequirement())
     }
 
+    /** Verifies that a failed install keeps the previous package and the recorded requirement. */
+    fun testFailedInstallKeepsPreviousPackageAndRecordedRequirement() = runBlocking {
+        config.setInstalledStubRequirement("fake-bpy-module-4.2")
+        installer.installed += listOf("fake-bpy-module-4-2")
+        installer.failInstallation = true
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.FAILED, status)
+        assertEquals(listOf("install:fake-bpy-module-4.5"), installer.operations)
+        assertEquals("fake-bpy-module-4.2", config.getInstalledStubRequirement())
+    }
+
+    /** Verifies that stub packages the plugin never recorded are removed, and unrelated packages are kept. */
+    fun testUntrackedStalePackagesAreRemoved() = runBlocking {
+        installer.installed += listOf("fake-bpy-module", "fake_bpy_module_4.2", "fake-bpy-module-4-5", "six", "fake-bpy-modules")
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.UPDATED, status)
+        assertEquals(
+            listOf(
+                "install:fake-bpy-module-4.5",
+                "list",
+                "uninstall:fake-bpy-module",
+                "uninstall:fake_bpy_module_4.2",
+                "reinstall:fake-bpy-module-4.5",
+            ),
+            installer.operations,
+        )
+    }
+
+    /** Verifies that uv-declared stale requirements are removed from metadata before the environment is cleaned. */
+    fun testUvDeclaredStaleRequirementsAreRemovedFromMetadata() = runBlocking {
+        installer.recordsInProjectMetadata = true
+        installer.declared += listOf("fake-bpy-module-4-2>=20260730", "fake-bpy-module-4-5>=20260730", "pytest")
+        installer.installed += listOf("fake-bpy-module-4-5")
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.INSTALLED, status)
+        assertEquals(
+            listOf("install:fake-bpy-module-4.5", "declared", "metadata-remove:fake-bpy-module-4-2>=20260730", "list"),
+            installer.operations,
+        )
+    }
+
+    /** Verifies that a failed listing keeps the target installed without removing anything. */
+    fun testListFailureKeepsTargetInstalled() = runBlocking {
+        installer.failList = true
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.INSTALLED, status)
+        assertEquals(listOf("install:fake-bpy-module-4.5", "list"), installer.operations)
+        assertEquals("fake-bpy-module-4.5", config.getInstalledStubRequirement())
+    }
+
+    /** Verifies that a failed stale uninstall still repairs the target and reports a non-fatal result. */
+    fun testStaleUninstallFailureStillRepairsTarget() = runBlocking {
+        installer.installed += listOf("fake-bpy-module-4-2")
+        installer.failUninstall = true
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.UPDATED, status)
+        assertEquals(
+            listOf("install:fake-bpy-module-4.5", "list", "uninstall:fake-bpy-module-4-2", "reinstall:fake-bpy-module-4.5"),
+            installer.operations,
+        )
+    }
+
+    /** Verifies that a failed repair is reported as a failure, because shared stub files may be missing. */
+    fun testRepairFailureReportsFailure() = runBlocking {
+        installer.installed += listOf("fake-bpy-module-4-2")
+        installer.failReinstall = true
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.FAILED, status)
+        assertEquals("fake-bpy-module-4.5", config.getInstalledStubRequirement())
+    }
+
     /** Verifies that initial and repeated requests safely use the exact same requirement. */
     fun testRepeatedInstallationIsSafe() = runBlocking {
         val sdk = testSdk()
+        installer.installed += listOf("fake-bpy-module-4-2")
         assertEquals(
             BlenderStubOperationStatus.INSTALLED,
             service.installForGeneratedProject(module, sdk, "4.2"),
@@ -88,7 +174,7 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         )
 
         assertEquals(
-            listOf("install:fake-bpy-module-4.2", "install:fake-bpy-module-4.2"),
+            listOf("install:fake-bpy-module-4.2", "list", "install:fake-bpy-module-4.2", "list"),
             installer.operations,
         )
     }
@@ -114,17 +200,23 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         val status = service.installForGeneratedProject(module, sdk, "4.2")
 
         assertEquals(BlenderStubOperationStatus.INSTALLED, status)
-        assertEquals(listOf("install:fake-bpy-module-4.2"), installer.operations)
+        assertEquals(listOf("install:fake-bpy-module-4.2", "list"), installer.operations)
         assertEquals("fake-bpy-module-4.2", config.getInstalledStubRequirement())
     }
 
     /** Creates a lightweight Python SDK for installer-boundary tests. */
     fun testSdk(): Sdk = ProjectJdkTable.getInstance().createSdk("Blender stub test SDK", PythonSdkType.getInstance())
 
-    /** Records package operations while returning successful PyCharm results. */
+    /** Records package operations and simulates an environment with configurable installed and declared packages. */
     private class FakePackageInstaller : BlenderPythonPackageInstaller {
         val operations = mutableListOf<String>()
-        var failInstallation: Boolean = false
+        val installed = mutableListOf<String>()
+        val declared = mutableListOf<String>()
+        var recordsInProjectMetadata = false
+        var failInstallation = false
+        var failList = false
+        var failUninstall = false
+        var failReinstall = false
 
         /** Records an installation request. */
         override suspend fun installDevelopmentPackage(
@@ -135,17 +227,39 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         ): BlenderPackageOperationResult {
             operations += "install:$requirement"
             if (failInstallation) return BlenderPackageOperationResult.Failure("Simulated installation failure")
+            return BlenderPackageOperationResult.Success(recordedInProjectMetadata = recordsInProjectMetadata)
+        }
+
+        /** Records a listing request and returns the simulated environment. */
+        override suspend fun listInstalledPackages(project: Project, sdk: Sdk): BlenderPackageListResult {
+            operations += "list"
+            if (failList) return BlenderPackageListResult.Failure("Simulated listing failure")
+            return BlenderPackageListResult.Success(installed.toList())
+        }
+
+        /** Records a declared-package request and returns the simulated metadata. */
+        override suspend fun listDeclaredDevelopmentPackages(project: Project, sdk: Sdk): BlenderPackageListResult {
+            operations += "declared"
+            return BlenderPackageListResult.Success(declared.toList())
+        }
+
+        /** Records a metadata removal request. */
+        override suspend fun removeFromProjectMetadata(project: Project, sdk: Sdk, requirement: String): BlenderPackageOperationResult {
+            operations += "metadata-remove:$requirement"
+            return BlenderPackageOperationResult.Success(recordedInProjectMetadata = true)
+        }
+
+        /** Records an environment uninstall request. */
+        override suspend fun uninstallPackage(project: Project, sdk: Sdk, name: String): BlenderPackageOperationResult {
+            operations += "uninstall:$name"
+            if (failUninstall) return BlenderPackageOperationResult.Failure("Simulated uninstall failure")
             return BlenderPackageOperationResult.Success()
         }
 
-        /** Records an uninstallation request. */
-        override suspend fun uninstallDevelopmentPackage(
-            project: Project,
-            module: Module,
-            sdk: Sdk,
-            requirement: String,
-        ): BlenderPackageOperationResult {
-            operations += "uninstall:$requirement"
+        /** Records a reinstall request. */
+        override suspend fun reinstallPackage(project: Project, sdk: Sdk, requirement: String): BlenderPackageOperationResult {
+            operations += "reinstall:$requirement"
+            if (failReinstall) return BlenderPackageOperationResult.Failure("Simulated reinstall failure")
             return BlenderPackageOperationResult.Success()
         }
     }
