@@ -27,7 +27,7 @@ out/
 .hidden/
 .output.txt
 .reference
-/ObsidianVault/
+/.scratchbook/
 
 ### Python ###
 __pycache__/

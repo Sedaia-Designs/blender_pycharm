@@ -142,7 +142,7 @@ project. Act as a senior engineer who teaches while pairing, not only as an impl
 - If a subclass is referenced (for example `PluginConfig.BlendInstallInfo`), include the parent class name when referring to that subclass.
 - All commits must use standardized prefixing: `[Type -> module] Description`.
 - Omit `-> module` when 3 or more modules are touched, using `[Type] Description` instead.
-- **NEVER commit files under `/ObsidianVault/`.** The vault is local-only working material.
+- **NEVER commit files under `/.scratchbook/`.** It is local-only scratch material.
 - Treat `docs/Wiki/internal` as a legacy, read-only reference. Do not add, edit, rename, or stage files there.
 - **NEVER** perform `git push` or anything that affects the remote unless I explicitly give permission.
 - If a module is deleted with a new module created in a new location, example below, treat it as a file move instead of a deletion and recreation
@@ -153,14 +153,16 @@ project. Act as a senior engineer who teaches while pairing, not only as an impl
 
 ## Record Keeping and Documentation
 
-All internal information, notes, and planning that are not required in the README, license, contributing guide, changelog, public documentation, or other repository-essential metadata must go in `/ObsidianVault/`.
+Repository documentation is split by lifetime:
 
-- Keep `/ObsidianVault/` local-only and Git-ignored. Never stage or commit files from the vault.
-- Do not publish private Obsidian vault content without explicit approval.
-- Write new internal technical documentation under `/ObsidianVault/Documentation/` as Obsidian-compatible Markdown.
-- Use the rest of the vault for plans, handoffs, audits, reports, feature ideas, investigation notes, and similar working records.
-- Organize documentation by topic with descriptive kebab-case filenames, and use Obsidian links when they improve navigation.
-- Keep every paragraph, list item, and checkbox on one physical line. Rely on Obsidian word wrapping because hard line breaks can disrupt checkbox rendering.
+- `docs/`: important, static repository documentation that is committed and maintained alongside the code, such as architecture notes, contracts, and contributor workflows.
+- `/.scratchbook/`: local-only, Git-ignored space for short-lived planning, handoffs, audits, investigation notes, feature ideas, and other scratch work.
+
+- Never stage or commit files from `/.scratchbook/`, and do not copy its content into `docs/` or public documentation without explicit approval.
+- Promote scratch material to `docs/` only when it becomes stable, broadly useful reference material.
+- `docs/PLANS.md` is the long-lived TODO list of future changes and features. Keep detailed implementation plans in `/.scratchbook/Plans/`, not there.
+- Organize documentation by topic with descriptive kebab-case filenames.
+- Keep every paragraph, list item, and checkbox on one physical line. Rely on editor word wrapping because hard line breaks can disrupt checkbox rendering.
 - Include a table of contents in long documents and a `Source References` section when implementation research informs the document.
 - Prefer concise, source-grounded writing that clearly distinguishes facts, inferences, and implementation plans.
 - Use repository-relative paths in source references, even for files from another local project. For example, shorten `/Users/Sakura/Documents/IdeaProjects/intellij-community/platform/platform-impl/src/com/intellij/ui/dsl/builder/textFieldWithBrowseButton.kt` to `/intellij-community/platform/platform-impl/src/com/intellij/ui/dsl/builder/textFieldWithBrowseButton.kt`.
@@ -169,14 +171,14 @@ All internal information, notes, and planning that are not required in the READM
 
 ### Feature and Refactor Planning
 
-- Keep active plans under `/ObsidianVault/Plans/`; never put implementation planning in the README.
+- Keep active plans under `/.scratchbook/Plans/`; never put implementation planning in the README.
 - Write plans as checkbox task lists for a human software engineer to follow.
 - Begin each plan with a concise scope statement describing what is included and explicitly out of scope.
 - Break work into ordered, testable steps with clear completion criteria, placing foundations before integrations.
 - Identify risks and unknowns early, and add steps to resolve them before final integration.
 - Include validation tasks such as compilation, targeted tests, and manual behavior checks.
 - Include repository documentation updates when behavior, workflows, or configuration change.
-- For a multi-phase plan, create a descriptive subdirectory under `/ObsidianVault/Plans/`, give each phase its own note, and add a top-level orchestration note with the recommended order, summary, essential context, dependencies, and cross-phase work.
+- For a multi-phase plan, create a descriptive subdirectory under `/.scratchbook/Plans/`, give each phase its own note, and add a top-level orchestration note with the recommended order, summary, essential context, dependencies, and cross-phase work.
 - Make `Final Verification` the last execution phase and `Commit Changes` the final checklist item.
 - Commit completed module work when that module is finished and ready for integration, even if the broader feature remains in progress.
-- When the owner clarifies a plan, phase, or step, update the relevant vault document rather than leaving the clarification only in conversation history.
+- When the owner clarifies a plan, phase, or step, update the relevant scratchbook plan rather than leaving the clarification only in conversation history.
