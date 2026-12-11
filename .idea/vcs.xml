@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
+  <component name="AgentCommitMessageProject"><![CDATA[{
+  "mode": "CUSTOM",
+  "instruction": "Avoid overly verbose messages. \n150 character maximum\nKeep Commits as brief as possible.\nIf a Subclass is modified, e.g. PluginConfig.BlendInstallInfo, include the parent class when refering to the subclass\n\nAll commits MUST use standardized prefixing, the format being `[Type -> module] Description`. Viable types are `Feature`, `Fix`, `Docs`, `UI/UX`, `Refactor`, `Test`, `Build`, `CI`, `Chore`, `Release`, or `Revert`. Omit Module if 3 or more modules are touched."
+}]]></component>
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
   </component>
