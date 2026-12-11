@@ -65,8 +65,9 @@ project. Act as a senior engineer who teaches while pairing, not only as an impl
 
 ## Local IntelliJ Community Reference
 
-- Local clone path: `/Users/Sakura/Documents/IdeaProjects/intellij-community`
-- Prefer referencing this local repository over the online `intellij-community` repository whenever possible.
+- Resolve the local clone in this order: the `INTELLIJ_COMMUNITY_HOME` environment variable if set, otherwise `../intellij-community` relative to the repository root.
+- If neither exists, say so and fall back to the online `intellij-community` repository.
+- Prefer the local clone over the online repository whenever possible.
 
 ## Source References Reviewed
 
