@@ -13,6 +13,7 @@
 - Added a warning before installing stubs when the interpreter's Python major.minor version differs from the Python bundled
   with the target Blender version. Installation continues.
 - Added Blender 5.1 to the built-in version table, so it resolves to `fake-bpy-module-5.1` stubs and its bundled Python.
+- Added **Start Blender**, **Build Extension**, and **Validate Extension** run configurations to newly generated projects.
 
 ### Changed
 
@@ -26,6 +27,10 @@
 - Fixed stub installation failing in virtual environments without pip, such as those created by uv.
 - Fixed a failed stub replacement leaving the project without stubs. The previous package now stays until the new one is
   installed, and files shared between stub versions are restored after older packages are removed.
+- Fixed stub replacement in uv projects reporting a failure when `pyproject.toml` declared the same outdated stub package
+  under more than one spelling.
+- Fixed the Blender tool window and settings page refusing to shrink. Action buttons now stack, version cache buttons sit on
+  their own row, and long text wraps.
 
 ## [1.0.0-beta.4]
 
