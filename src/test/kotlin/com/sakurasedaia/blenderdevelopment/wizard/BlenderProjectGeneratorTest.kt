@@ -17,6 +17,8 @@
 
 package com.sakurasedaia.blenderdevelopment.wizard
 
+import com.intellij.execution.RunManager
+import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -25,9 +27,17 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.Result
 import com.jetbrains.python.sdk.PythonSdkType
+import com.sakurasedaia.blenderdevelopment.lib.ErrorTypes
+import com.sakurasedaia.blenderdevelopment.run.BlenderExtensionBuildOperation
+import com.sakurasedaia.blenderdevelopment.run.BlenderExtensionBuildRunConfiguration
+import com.sakurasedaia.blenderdevelopment.run.BlenderLaunchRunConfiguration
+import com.sakurasedaia.blenderdevelopment.run.blenderConfigurationType
 import com.sakurasedaia.blenderdevelopment.state.ProjectConfig
+import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.jps.model.java.JavaSourceRootType
@@ -36,6 +46,20 @@ import org.jetbrains.jps.model.java.JavaSourceRootType
 class BlenderProjectGeneratorTest : BasePlatformTestCase() {
     /** Runs suspendable generation from a worker thread so EDT write dispatch can complete. */
     override fun runInDispatchThread(): Boolean = false
+
+    /** Removes generated run configurations, because the light test project is shared between tests. */
+    override fun tearDown() {
+        try {
+            runInEdtAndWait {
+                val runManager = RunManager.getInstance(project)
+                runManager.allSettings.forEach(runManager::removeConfiguration)
+            }
+        } catch (exception: Throwable) {
+            addSuppressedException(exception)
+        } finally {
+            super.tearDown()
+        }
+    }
 
     /** Verifies that generation writes the complete scaffold into the supplied module and directory. */
     fun testGenerationUsesSuppliedModuleAndCreatesProjectMetadata() {
@@ -74,6 +98,88 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
         assertEquals("./", ProjectConfig.getInstance(project).getSourceFolder())
     }
 
+    /** Verifies that an extension project gets a selected launch configuration plus build and validate configurations. */
+    fun testExtensionGenerationCreatesLaunchBuildAndValidateConfigurations() {
+        val baseDir = myFixture.tempDirFixture.findOrCreateDir("run-config-extension")
+        addContentRoot(module, baseDir)
+
+        val result = generate(module, baseDir, nestSourceInSrc = true)
+
+        assertTrue(result is Result.Success)
+        val configType = blenderConfigurationType()
+        val launch = settingsNamed("ui.project.wizard.run.configuration.launch.name")
+        val build = settingsNamed("ui.project.wizard.run.configuration.build.name")
+        val validate = settingsNamed("ui.project.wizard.run.configuration.validate.name")
+
+        assertEquals(3, allGeneratedSettings().size)
+        assertSame(configType.launchFactory, launch.factory)
+        assertSame(configType.buildFactory, build.factory)
+        assertSame(configType.buildFactory, validate.factory)
+        assertTrue(launch.configuration is BlenderLaunchRunConfiguration)
+        assertEquals(BlenderExtensionBuildOperation.BUILD, (build.configuration as BlenderExtensionBuildRunConfiguration).operation)
+        assertEquals(BlenderExtensionBuildOperation.VALIDATE, (validate.configuration as BlenderExtensionBuildRunConfiguration).operation)
+        assertSame(launch, runInEdtAndGet { RunManager.getInstance(project).selectedConfiguration })
+    }
+
+    /** Verifies that add-on projects, which have no extension manifest, only get the launch configuration. */
+    fun testAddonGenerationCreatesOnlyLaunchConfiguration() {
+        val baseDir = myFixture.tempDirFixture.findOrCreateDir("run-config-addon")
+        addContentRoot(module, baseDir)
+
+        val result = generate(module, baseDir, nestSourceInSrc = true, projectType = BlenderProjectGenerator.PROJECT_TYPE_ADD_ON)
+
+        assertTrue(result is Result.Success)
+        val launch = settingsNamed("ui.project.wizard.run.configuration.launch.name")
+        assertEquals(listOf(launch), allGeneratedSettings())
+        assertSame(launch, runInEdtAndGet { RunManager.getInstance(project).selectedConfiguration })
+    }
+
+    /** Verifies that the configure block runs after the factory template, keeping defaults it does not touch. */
+    fun testRunConfigTemplateAppliesConfigureBlockOverFactoryDefaults() {
+        val generator = BlenderProjectGenerator(sampleManifest(myFixture.tempDirFixture.findOrCreateDir("template"), nestSourceInSrc = true))
+
+        val settings =
+            runInEdtAndGet {
+                generator.generateRunConfigTemplate<BlenderExtensionBuildRunConfiguration>(
+                    RunManager.getInstance(project),
+                    blenderConfigurationType().buildFactory,
+                    "Validate",
+                ) {
+                    operation = BlenderExtensionBuildOperation.VALIDATE
+                }
+            }
+
+        val configuration = settings.configuration as BlenderExtensionBuildRunConfiguration
+        assertEquals(BlenderExtensionBuildOperation.VALIDATE, configuration.operation)
+        assertEquals(".", configuration.outputDirectory)
+        assertEquals(listOf(settings), allGeneratedSettings())
+        assertNotSame(settings, runInEdtAndGet { RunManager.getInstance(project).selectedConfiguration })
+    }
+
+    /** Verifies that pairing a factory with the wrong configuration class fails with BL-408 and registers nothing. */
+    fun testRunConfigTemplateRejectsMismatchedConfigurationType() {
+        val generator = BlenderProjectGenerator(sampleManifest(myFixture.tempDirFixture.findOrCreateDir("mismatch"), nestSourceInSrc = true))
+        val factory = blenderConfigurationType().buildFactory
+
+        val exception =
+            runInEdtAndGet {
+                runCatching {
+                    generator.generateRunConfigTemplate<BlenderLaunchRunConfiguration>(RunManager.getInstance(project), factory, "Mismatch")
+                }.exceptionOrNull()
+            }
+
+        assertTrue(exception is IllegalStateException)
+        assertEquals(
+            ErrorTypes.RUN_CONFIGURATION_MISMATCH.format(
+                factory.id,
+                BlenderExtensionBuildRunConfiguration::class.java.simpleName,
+                BlenderLaunchRunConfiguration::class.java.simpleName,
+            ),
+            exception?.message,
+        )
+        assertEmpty(allGeneratedSettings())
+    }
+
     /** Verifies that a missing content root is returned as a PyResult failure instead of being swallowed. */
     fun testMissingModuleContentRootReturnsFailure() {
         val baseDir = myFixture.tempDirFixture.findOrCreateDir("unowned-project")
@@ -85,6 +191,26 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
         assertTrue(result.errorOrNull.toString().contains(baseDir.path))
         assertNotNull(baseDir.findChild("src"))
         assertNull(baseDir.findChild("pyproject.toml"))
+    }
+
+    /**
+     * Returns every run configuration registered in the test project.
+     *
+     * @return registered run configuration settings.
+     */
+    private fun allGeneratedSettings(): List<RunnerAndConfigurationSettings> =
+        runInEdtAndGet { RunManager.getInstance(project).allSettings }
+
+    /**
+     * Finds the single registered run configuration with the localized name behind [messageKey].
+     *
+     * @param messageKey MessageBundle key of the expected configuration name.
+     * @return the matching run configuration settings.
+     */
+    private fun settingsNamed(messageKey: String): RunnerAndConfigurationSettings {
+        val name = MessageBundle.message(messageKey)
+        return allGeneratedSettings().singleOrNull { it.name == name }
+            ?: throw AssertionError("Expected exactly one run configuration named `$name`")
     }
 
     /**
@@ -120,11 +246,18 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
      * @param generatedModule target module.
      * @param baseDir target project directory.
      * @param nestSourceInSrc whether to generate the extension under `src`.
+     * @param projectType generated project type.
      * @return generation result.
      */
-    private fun generate(generatedModule: Module, baseDir: VirtualFile, nestSourceInSrc: Boolean): Result<Unit, *> =
+    private fun generate(
+        generatedModule: Module,
+        baseDir: VirtualFile,
+        nestSourceInSrc: Boolean,
+        projectType: String = BlenderProjectGenerator.PROJECT_TYPE_EXTENSION,
+    ): Result<Unit, *> =
         runBlocking(Dispatchers.Default) {
-            BlenderProjectGenerator(sampleManifest(baseDir, nestSourceInSrc)).generateNewProject(generatedModule, baseDir, testSdk())
+            BlenderProjectGenerator(sampleManifest(baseDir, nestSourceInSrc, projectType))
+                .generateNewProject(generatedModule, baseDir, testSdk())
         }
 
     /**
@@ -139,9 +272,14 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
      *
      * @param baseDir generated project directory.
      * @param nestSourceInSrc whether to generate the extension under `src`.
+     * @param projectType generated project type.
      * @return manifest used by the generator.
      */
-    private fun sampleManifest(baseDir: VirtualFile, nestSourceInSrc: Boolean): BlenderExtensionManifest =
+    private fun sampleManifest(
+        baseDir: VirtualFile,
+        nestSourceInSrc: Boolean,
+        projectType: String = BlenderProjectGenerator.PROJECT_TYPE_EXTENSION,
+    ): BlenderExtensionManifest =
         BlenderExtensionManifest(
             name = "Sample Project",
             path = baseDir.path,
@@ -151,7 +289,7 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
             blenderVersion = "4.5",
             addExampleCode = true,
             author = "Sakura",
-            projectType = BlenderProjectGenerator.PROJECT_TYPE_EXTENSION,
+            projectType = projectType,
             extensionId = "sample_project",
             projectLicense = "SPDX:GPL-3.0-or-later",
             minBlenderVersion = "4.5",

@@ -103,6 +103,10 @@ enum class ErrorTypes(private val message: String, private val exceptionFactory:
     WORKSPACE_CONFIG_LOAD_FAILED("[BL-405]: Failed to load workspace configuration from `{0}`.", ::IOException),
     WORKSPACE_CONFIG_SAVE_FAILED("[BL-406]: Failed to save workspace configuration to `{0}`.", ::IOException),
     WORKSPACE_CONFIG_PROJECT_PATH_MISSING("[BL-407]: Cannot save workspace configuration because the project path is unavailable."),
+    RUN_CONFIGURATION_MISMATCH(
+        "[BL-408]: Run configuration factory `{0}` created `{1}`, but `{2}` was expected.",
+        ::IllegalStateException,
+    ),
 
     // Stub Management Failures [BL-500]
     STUB_INTERPRETER_MISSING(

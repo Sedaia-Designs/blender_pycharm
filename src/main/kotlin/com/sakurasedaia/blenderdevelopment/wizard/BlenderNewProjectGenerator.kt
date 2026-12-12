@@ -17,6 +17,11 @@
 
 package com.sakurasedaia.blenderdevelopment.wizard
 
+import com.intellij.execution.RunManager
+import com.intellij.execution.RunnerAndConfigurationSettings
+import com.intellij.execution.configurations.ConfigurationFactory
+import com.intellij.execution.configurations.RunConfiguration
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
@@ -29,11 +34,18 @@ import com.jetbrains.python.errorProcessing.PyResult
 import com.sakurasedaia.blenderdevelopment.lib.BlenderVersions
 import com.sakurasedaia.blenderdevelopment.lib.ErrorTypes
 import com.sakurasedaia.blenderdevelopment.logging.PluginLogger
+import com.sakurasedaia.blenderdevelopment.run.BlenderExtensionBuildOperation
+import com.sakurasedaia.blenderdevelopment.run.BlenderExtensionBuildRunConfiguration
+import com.sakurasedaia.blenderdevelopment.run.BlenderLaunchRunConfiguration
+import com.sakurasedaia.blenderdevelopment.run.blenderConfigurationType
 import com.sakurasedaia.blenderdevelopment.state.ProjectConfig
 import com.sakurasedaia.blenderdevelopment.stubs.BlenderStubRequirementResolver
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
 import com.sakurasedaia.blenderdevelopment.util.PluginResources
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.Nls
 import org.jetbrains.jps.model.java.JavaSourceRootType
 
 /** Immutable configuration payload consumed by [BlenderProjectGenerator]. */
@@ -130,6 +142,37 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
                 setSourceFolder("$sourceDirectory/")
             }
 
+            // Run configurations need no write lock; the EDT keeps the Run toolbar selection update on the UI thread.
+            withContext(Dispatchers.EDT) {
+                val runManager = RunManager.getInstance(project)
+                val configType = blenderConfigurationType()
+
+                generateRunConfigTemplate<BlenderLaunchRunConfiguration>(
+                    runManager,
+                    configType.launchFactory,
+                    MessageBundle.message("ui.project.wizard.run.configuration.launch.name"),
+                    selected = true,
+                )
+
+                if (data.projectType != PROJECT_TYPE_ADD_ON) {
+                    generateRunConfigTemplate<BlenderExtensionBuildRunConfiguration>(
+                        runManager,
+                        configType.buildFactory,
+                        MessageBundle.message("ui.project.wizard.run.configuration.build.name"),
+                    ) {
+                        operation = BlenderExtensionBuildOperation.BUILD
+                    }
+
+                    generateRunConfigTemplate<BlenderExtensionBuildRunConfiguration>(
+                        runManager,
+                        configType.buildFactory,
+                        MessageBundle.message("ui.project.wizard.run.configuration.validate.name"),
+                    ) {
+                        operation = BlenderExtensionBuildOperation.VALIDATE
+                    }
+                }
+            }
+
             logger.log("Project generation complete")
             PyResult.success(Unit)
         } catch (exception: CancellationException) {
@@ -143,8 +186,8 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
                     MessageBundle.message(
                         "ui.project.wizard.error.project.generation.failed",
                         exception.message ?: exception.javaClass.simpleName,
-                    )
-                )
+                    ),
+                ),
             )
         }
     }
@@ -164,7 +207,7 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
                     entry.file == baseDir || entry.file?.let { VfsUtil.isAncestor(it, baseDir, false) } == true
                 }
                     ?: throw IllegalStateException(
-                        MessageBundle.message("ui.project.wizard.error.project.module.content.root.missing", baseDir.path)
+                        MessageBundle.message("ui.project.wizard.error.project.module.content.root.missing", baseDir.path),
                     )
 
             contentEntry.addSourceFolder(sourceDir, JavaSourceRootType.SOURCE)
@@ -339,6 +382,41 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
             "description" to data.description.valOrEmpty(),
             "blenderVersion" to data.blenderVersion.valOrEmpty(),
         )
+    }
+
+    /**
+     * Creates, configures, and registers one run configuration from [factory].
+     *
+     * The configuration starts from the factory's template, so factory defaults and user-edited templates apply before [configure] runs.
+     *
+     * @param T concrete run configuration class that [factory] produces.
+     * @param runManager run manager of the generated project.
+     * @param factory factory that creates the configuration.
+     * @param name localized display name of the configuration.
+     * @param selected whether the configuration becomes the active one in the Run toolbar.
+     * @param configure applies project-specific options to the new configuration.
+     * @return the registered configuration settings.
+     * @throws IllegalStateException if [factory] does not produce a [T].
+     */
+    internal inline fun <reified T : RunConfiguration> generateRunConfigTemplate(
+        runManager: RunManager,
+        factory: ConfigurationFactory,
+        name: @Nls String,
+        selected: Boolean = false,
+        configure: T.() -> Unit = {},
+    ): RunnerAndConfigurationSettings {
+        val settings = runManager.createConfiguration(name, factory)
+        val configuration =
+            settings.configuration as? T
+                ?: throw ErrorTypes.RUN_CONFIGURATION_MISMATCH.createException(
+                    factory.id,
+                    settings.configuration.javaClass.simpleName,
+                    T::class.java.simpleName,
+                )
+        configuration.configure()
+        runManager.addConfiguration(settings)
+        if (selected) runManager.selectedConfiguration = settings
+        return settings
     }
 
     companion object {
