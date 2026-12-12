@@ -31,6 +31,8 @@ import com.sakurasedaia.blenderdevelopment.logging.PluginLogger
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.netty.util.internal.UnstableApi
+import org.jetbrains.annotations.ApiStatus
 import java.net.InetSocketAddress
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -58,13 +60,43 @@ private class RuntimePayloadException(
     message: String,
 ) : IllegalArgumentException(message)
 
+/**
+ * Debugger connection details reported by a Blender session that was launched with a debugger.
+ *
+ * The port and protocol are grouped so a session either reports both or neither; a port without a protocol cannot be represented.
+ *
+ * @property port Local port the Blender-side debug server listens on.
+ * @property protocol Wire protocol the IDE must use to attach to [port].
+ */
+internal data class BlenderDebugEndpoint(val port: Int, val protocol: BlenderDebugProtocol)
+
+/**
+ * Connection details a Blender runtime session reports in its `setup` message after its control server has started.
+ *
+ * @property identifier Launch session identifier the payload was authenticated against.
+ * @property blenderPort Local port of the Blender-side control server that receives runtime commands such as reload, script, and stop.
+ * @property scriptsFolder Blender's scripts folder, used when resolving add-on locations.
+ * @property pathMappings Mappings between project source folders and the paths Blender loads them from, used for debugger path translation.
+ * @property debugEndpoint Debugger connection details, or `null` when the session was launched without a debugger.
+ * @property debugProtocol Legacy debugger protocol field, kept only until all readers move to [debugEndpoint].
+ * @property debugpyPort Legacy debugger port field, kept only until all readers move to [debugEndpoint].
+ */
 internal data class BlenderSetupPayload(
     val identifier: String,
     val blenderPort: Int,
-    val debugpyPort: Int,
     val scriptsFolder: String,
     val pathMappings: List<BlenderPathMapping>,
-    val debugProtocol: BlenderDebugProtocol,
+
+    @Deprecated("Please use debugEndpoint for all new code.", ReplaceWith("debugEndpoint?.port"))
+    @get:ApiStatus.ScheduledForRemoval
+    val debugpyPort: Int?,
+    @Deprecated("Please use debugEndpoint for all new code.", ReplaceWith("debugEndpoint?.protocol"))
+    @get:ApiStatus.ScheduledForRemoval
+    val debugProtocol: BlenderDebugProtocol?,
+
+    // TODO(V1): Temporary run-mode-hot-reload Phase 1 migration shim. Remove this default together with debugpyPort and debugProtocol
+    //  once every reader and the constructor call in registerSetupPayload use debugEndpoint directly.
+    val debugEndpoint: BlenderDebugEndpoint? = if (debugpyPort != null && debugProtocol != null) BlenderDebugEndpoint(debugpyPort, debugProtocol) else null,
 )
 
 @Service(Service.Level.PROJECT)
