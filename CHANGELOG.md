@@ -38,6 +38,9 @@
   their own row, and long text wraps.
 - Fixed the `--access-token` value of Blender extension commands being written to `idea.log`. Process diagnostics now mask
   secret values as `***`.
+- Fixed new projects failing to build or validate when the name, tagline, maintainer, tags, or other wizard text contained
+  quotes, backslashes, or line breaks. The generated `blender_manifest.toml`, `pyproject.toml`, and `__init__.py` now escape
+  these characters.
 
 ## [1.0.0-beta.3] - 2026-08-16
 

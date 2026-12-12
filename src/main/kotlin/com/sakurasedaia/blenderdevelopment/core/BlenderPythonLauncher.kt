@@ -35,6 +35,7 @@ import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
 import com.sakurasedaia.blenderdevelopment.util.BlenderBootstrapScriptCleanup
 import com.sakurasedaia.blenderdevelopment.util.BlenderRuntimeResources
 import com.sakurasedaia.blenderdevelopment.util.PluginResources
+import com.sakurasedaia.blenderdevelopment.util.toPythonSingleQuotedStringContent
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -148,10 +149,10 @@ internal class BlenderPythonLauncher(private val project: Project) {
                 template = "BlenderRuntimeLaunch",
                 destination = scratchDirectory,
                 internal = true,
-                "includeDirLiteral" to toPythonStringLiteral(includeDirectoryPath.toString()),
-                "projectPathLiteral" to toPythonStringLiteral(project.basePath ?: ""),
-                "sourceFolderLiteral" to toPythonStringLiteral(projectConfig.getSourceFolder()),
-                "addonSymlinkNameLiteral" to toPythonStringLiteral(projectConfig.getAddonSymlinkName()),
+                "includeDirLiteral" to toPythonSingleQuotedStringContent(includeDirectoryPath.toString()),
+                "projectPathLiteral" to toPythonSingleQuotedStringContent(project.basePath ?: ""),
+                "sourceFolderLiteral" to toPythonSingleQuotedStringContent(projectConfig.getSourceFolder()),
+                "addonSymlinkNameLiteral" to toPythonSingleQuotedStringContent(projectConfig.getAddonSymlinkName()),
             )
         }
         return Path.of(scratchDirectory.path, scriptFileName)
@@ -169,11 +170,11 @@ internal class BlenderPythonLauncher(private val project: Project) {
                 template = "BlenderRuntimeRepoSyncLaunch",
                 destination = scratchDirectory,
                 internal = true,
-                "includeDirLiteral" to toPythonStringLiteral(includeDirectoryPath.toString()),
-                "projectPathLiteral" to toPythonStringLiteral(project.basePath ?: ""),
-                "sourceFolderLiteral" to toPythonStringLiteral(projectConfig.getSourceFolder()),
-                "addonSymlinkNameLiteral" to toPythonStringLiteral(projectConfig.getAddonSymlinkName()),
-                "extensionsRepositoryLiteral" to toPythonStringLiteral(projectConfig.getExtensionsRepository()),
+                "includeDirLiteral" to toPythonSingleQuotedStringContent(includeDirectoryPath.toString()),
+                "projectPathLiteral" to toPythonSingleQuotedStringContent(project.basePath ?: ""),
+                "sourceFolderLiteral" to toPythonSingleQuotedStringContent(projectConfig.getSourceFolder()),
+                "addonSymlinkNameLiteral" to toPythonSingleQuotedStringContent(projectConfig.getAddonSymlinkName()),
+                "extensionsRepositoryLiteral" to toPythonSingleQuotedStringContent(projectConfig.getExtensionsRepository()),
             )
         }
         return Path.of(scratchDirectory.path, scriptFileName)
@@ -192,21 +193,6 @@ internal class BlenderPythonLauncher(private val project: Project) {
                     scratchDirectoryPath.toString(),
                 )
             )
-    }
-
-    private fun toPythonStringLiteral(value: String): String {
-        val builder = StringBuilder(value.length + 8)
-        value.forEach { character ->
-            when (character) {
-                '\\' -> builder.append("\\\\")
-                '\'' -> builder.append("\\'")
-                '\n' -> builder.append("\\n")
-                '\r' -> builder.append("\\r")
-                '\t' -> builder.append("\\t")
-                else -> builder.append(character)
-            }
-        }
-        return builder.toString()
     }
 
     private fun toRuntimeLogLevel(logLevel: BlenderLogLevel): String {

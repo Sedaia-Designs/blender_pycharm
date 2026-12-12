@@ -20,7 +20,8 @@ object PluginResources {
      * @param template optional template name override.
      * @param destination destination directory for generated output.
      * @param internal whether the template comes from internal templates.
-     * @param args key/value template variables.
+     * @param args key/value template variables, inserted verbatim. Callers escape each value for the destination format, for
+     *   example with [toTomlBasicStringContent] or [toPythonDoubleQuotedStringContent].
      * @return rendered template content.
      */
     fun createFromTemplate(
@@ -49,7 +50,6 @@ object PluginResources {
 
         val templateProps = Properties(templateManager.defaultProperties)
 
-        // TODO(V1): Escape each value for its destination format instead of passing raw TOML or Python template content.
         args.forEach { (arg, value) ->
             if (value != null) {
                 templateProps.setProperty(arg, value)

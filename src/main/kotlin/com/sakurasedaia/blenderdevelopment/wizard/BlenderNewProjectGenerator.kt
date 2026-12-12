@@ -42,6 +42,9 @@ import com.sakurasedaia.blenderdevelopment.state.ProjectConfig
 import com.sakurasedaia.blenderdevelopment.stubs.BlenderStubRequirementResolver
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
 import com.sakurasedaia.blenderdevelopment.util.PluginResources
+import com.sakurasedaia.blenderdevelopment.util.toPythonDoubleQuotedStringContent
+import com.sakurasedaia.blenderdevelopment.util.toTomlBasicStringContent
+import com.sakurasedaia.blenderdevelopment.util.toTomlStringArray
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -232,14 +235,15 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
             template = "Pyproject",
             destination = baseDir,
             internal = true,
-            Pair("name", data.name),
-            Pair("version", data.extensionVersion),
-            Pair("python", BlenderVersions.getPythonVersion(data.blenderVersion).orEmpty()),
-            Pair("license", data.projectLicense),
+            // Values land inside TOML basic strings, so each one is escaped for that format.
+            Pair("name", toTomlBasicStringContent(data.name)),
+            Pair("version", toTomlBasicStringContent(data.extensionVersion)),
+            Pair("python", toTomlBasicStringContent(BlenderVersions.getPythonVersion(data.blenderVersion).orEmpty())),
+            Pair("license", toTomlBasicStringContent(data.projectLicense)),
             Pair(
                 "stubRequirement",
                 if (data.installBlenderApiStubs) {
-                    BlenderStubRequirementResolver.resolve(data.blenderVersion).orEmpty()
+                    toTomlBasicStringContent(BlenderStubRequirementResolver.resolve(data.blenderVersion).orEmpty())
                 } else {
                     ""
                 },
@@ -254,11 +258,8 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
      * @param baseDir output directory for the manifest file.
      */
     private fun generateManifest(project: Project, baseDir: VirtualFile) {
-        // Helper to ensure empty strings are passed instead of nulls for Velocity logic.
-        fun String?.valOrEmpty(): String = if (this.isNullOrBlank()) "" else this
-
-        // TODO(V1): Serialize tags with TOML-aware escaping instead of manually quoting user-provided values.
-        val formattedTags = data.tags.joinToString(prefix = "[", postfix = "]") { "\"$it\"" }
+        // Every value lands inside a TOML basic string, so blank values become "" for the Velocity checks and the rest are escaped.
+        fun String?.toml(): String = if (this.isNullOrBlank()) "" else toTomlBasicStringContent(this)
 
         // Convert Extension to 'add-on', since the type key in the blender_manifest expects "add-on" or "theme", not extension.
         val projectType =
@@ -276,26 +277,26 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
             internal = true,
 
             // Base Info
-            "extensionId" to data.extensionId,
-            "extensionVersion" to data.extensionVersion,
-            "name" to data.name,
-            "description" to data.description,
-            "author" to data.author,
-            "extensionType" to projectType,
+            "extensionId" to data.extensionId.toml(),
+            "extensionVersion" to data.extensionVersion.toml(),
+            "name" to data.name.toml(),
+            "description" to data.description.toml(),
+            "author" to data.author.toml(),
+            "extensionType" to projectType.toml(),
 
             // Mandatory & Optional Blender Settings
-            "website" to data.website.valOrEmpty(),
-            "tags" to formattedTags,
-            "minBlenderVersion" to data.minBlenderVersion,
-            "maxBlendVersion" to data.maxBlenderVersion.valOrEmpty(),
-            "license" to data.projectLicense,
+            "website" to data.website.toml(),
+            "tags" to toTomlStringArray(data.tags),
+            "minBlenderVersion" to data.minBlenderVersion.toml(),
+            "maxBlendVersion" to data.maxBlenderVersion.toml(),
+            "license" to data.projectLicense.toml(),
 
             // Permissions (Mapped from textFields)
-            "network" to data.networkPermission.valOrEmpty(),
-            "files" to data.filesPermission.valOrEmpty(),
-            "clipboard" to data.clipboardPermission.valOrEmpty(),
-            "camera" to data.cameraPermission.valOrEmpty(),
-            "microphone" to data.microphonePermission.valOrEmpty(),
+            "network" to data.networkPermission.toml(),
+            "files" to data.filesPermission.toml(),
+            "clipboard" to data.clipboardPermission.toml(),
+            "camera" to data.cameraPermission.toml(),
+            "microphone" to data.microphonePermission.toml(),
         )
     }
 
@@ -306,8 +307,8 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
      * @param baseDir output directory for the script.
      */
     private fun generateMainScript(project: Project, baseDir: VirtualFile) {
-        // Helper for normalizing nullable strings.
-        fun String?.valOrEmpty(): String = if (this.isNullOrBlank()) "" else this
+        // Metadata lands inside Python double-quoted strings, so blank values become "" and the rest are escaped.
+        fun String?.python(): String = if (this.isNullOrBlank()) "" else toPythonDoubleQuotedStringContent(this)
 
         PluginResources.createFromTemplate(
             project = project,
@@ -321,11 +322,11 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
             "exampleCode" to data.addExampleCode.toString(),
 
             // Metadata
-            "name" to data.name,
-            "author" to data.author,
-            "version" to data.extensionVersion.valOrEmpty(),
-            "blenderVersion" to data.minBlenderVersion.valOrEmpty(),
-            "description" to data.description.valOrEmpty(),
+            "name" to data.name.python(),
+            "author" to data.author.python(),
+            "version" to data.extensionVersion.python(),
+            "blenderVersion" to data.minBlenderVersion.python(),
+            "description" to data.description.python(),
         )
     }
 

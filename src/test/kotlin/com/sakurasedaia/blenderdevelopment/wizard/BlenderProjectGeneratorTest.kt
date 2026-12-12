@@ -31,6 +31,7 @@ import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.Result
 import com.jetbrains.python.sdk.PythonSdkType
+import com.sakurasedaia.blenderdevelopment.lib.BlenderManifest
 import com.sakurasedaia.blenderdevelopment.lib.ErrorTypes
 import com.sakurasedaia.blenderdevelopment.run.BlenderExtensionBuildOperation
 import com.sakurasedaia.blenderdevelopment.run.BlenderExtensionBuildRunConfiguration
@@ -38,9 +39,20 @@ import com.sakurasedaia.blenderdevelopment.run.BlenderLaunchRunConfiguration
 import com.sakurasedaia.blenderdevelopment.run.blenderConfigurationType
 import com.sakurasedaia.blenderdevelopment.state.ProjectConfig
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
+import dev.eav.tomlkt.Toml
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import org.jetbrains.jps.model.java.JavaSourceRootType
+
+/** Reads only `[project].name` from a generated `pyproject.toml`. */
+@Serializable
+private data class PyprojectName(val project: Project) {
+    /** The `[project]` table, reduced to its name. */
+    @Serializable
+    data class Project(val name: String)
+}
 
 /** Tests Blender scaffolding against the module and directory supplied by PyCharm. */
 class BlenderProjectGeneratorTest : BasePlatformTestCase() {
@@ -96,6 +108,35 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
         assertNotNull(baseDir.findChild("pyproject.toml"))
         assertTrue(ModuleRootManager.getInstance(module).getSourceRoots(JavaSourceRootType.SOURCE).contains(baseDir))
         assertEquals("./", ProjectConfig.getInstance(project).getSourceFolder())
+    }
+
+    /** Verifies that quotes, backslashes, control characters, and Unicode in user input still produce valid TOML and Python files. */
+    fun testGenerationEscapesUserTextInManifestPyprojectAndMainScript() {
+        val baseDir = myFixture.tempDirFixture.findOrCreateDir("escaped-project")
+        addContentRoot(module, baseDir)
+        val hostile = "Say \"hi\" C:\\tmp\nブレンダー 🎨"
+        val tags = listOf("UV \"Tools\"", "back\\slash", "ブレンダー")
+        val input =
+            sampleManifest(baseDir, nestSourceInSrc = true)
+                .copy(name = hostile, description = hostile, author = hostile, tags = tags, networkPermission = hostile)
+
+        val result = runBlocking(Dispatchers.Default) { BlenderProjectGenerator(input).generateNewProject(module, baseDir, testSdk()) }
+
+        assertTrue(result is Result.Success)
+        val manifest = Toml { ignoreUnknownKeys = true }
+            .decodeFromString<BlenderManifest>(VfsUtil.loadText(baseDir.findFileByRelativePath("src/blender_manifest.toml")!!))
+        assertEquals(hostile, manifest.name)
+        assertEquals(hostile, manifest.tagline)
+        assertEquals(hostile, manifest.maintainer)
+        assertEquals(tags, manifest.tags)
+        assertEquals(hostile, manifest.permissions?.network)
+
+        val pyproject = Toml { ignoreUnknownKeys = true }
+            .decodeFromString<PyprojectName>(VfsUtil.loadText(baseDir.findChild("pyproject.toml")!!))
+        assertEquals(hostile, pyproject.project.name)
+
+        val mainScript = VfsUtil.loadText(baseDir.findFileByRelativePath("src/__init__.py")!!)
+        assertTrue(mainScript.contains("\"name\" : \"Say \\\"hi\\\" C:\\\\tmp\\nブレンダー 🎨\","))
     }
 
     /** Verifies that an extension project gets a selected launch configuration plus build and validate configurations. */
