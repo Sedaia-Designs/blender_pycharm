@@ -22,6 +22,7 @@
 
 ### Changed
 
+- Raised the minimum supported PyCharm version to 2026.2.
 - Expanded Blender installation discovery to find nested macOS application bundles and Blender installations managed through
   Homebrew on macOS and Linux.
 - Changing the target Blender version now installs the new stubs first and then removes every other `fake-bpy-module`

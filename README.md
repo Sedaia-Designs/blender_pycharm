@@ -8,7 +8,7 @@ Blender Development is a beta PyCharm plugin for creating, configuring, running,
 add-ons and extensions. It provides project templates, Blender installation discovery and management, project-scoped launch
 settings, version-matched API stubs, and dedicated Blender run/debug configurations.
 
-The plugin currently targets PyCharm 2026.1 or newer and Blender 4.2 or newer.
+The plugin currently targets PyCharm 2026.2 or newer and Blender 4.2 or newer.
 
 ## Key capabilities
 

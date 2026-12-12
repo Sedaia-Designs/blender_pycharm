@@ -28,7 +28,7 @@
             <li>Debug inside Blender through PyCharm with debugger attachment, reload-on-save, script execution, add-on reload, and stop commands.</li>
         </ul>
 
-        <p><b>Compatibility:</b> PyCharm 2026.1 or newer and Blender 4.2 or newer.</p>
+        <p><b>Compatibility:</b> PyCharm 2026.2 or newer and Blender 4.2 or newer.</p>
 
         <p><i>This plugin is in active pre-release development. See the <a href="https://docs.blender-development.sakura-sedaia.tech/">documentation</a> for setup and current limitations, or report issues in the <a href="https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues">Forgejo issue tracker</a>.</i></p>
 

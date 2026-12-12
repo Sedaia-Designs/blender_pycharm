@@ -17,7 +17,7 @@ jobs:
       - uses: https://github.com/actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: https://github.com/actions/setup-python@v5
         with:
           python-version: '3.11.7'

@@ -14,7 +14,7 @@ plugins {
     id("org.jetbrains.intellij.platform")
     id("com.diffplug.spotless") version "8.9.0"
 
-    kotlin("plugin.serialization") version "2.2.20"
+    kotlin("plugin.serialization") version "2.4.20"
 }
 
 spotless {
@@ -54,7 +54,7 @@ dependencies {
     // IntelliJ Platform Gradle Plugin Dependencies Extension - read more:
     // https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
     intellijPlatform {
-        pycharm("2026.1")
+        pycharm("262.9437.71")
         testFramework(TestFrameworkType.Platform)
 
         // Add plugin dependencies for compilation here:
@@ -80,7 +80,7 @@ intellijPlatform {
         }
 
         ideaVersion {
-            sinceBuild = "261"
+            sinceBuild = "262"
         }
 
         val changelogItem = changelog.getOrNull(project.version.toString()) ?: changelog.getUnreleased()
@@ -112,7 +112,6 @@ intellijPlatform {
 
     pluginVerification {
         ides {
-            create(IntelliJPlatformType.PyCharm, "261.27258.30")
             create(IntelliJPlatformType.PyCharm, "262.9437.71")
         }
     }
@@ -166,8 +165,8 @@ tasks {
     }
 
     withType<JavaCompile> {
-        sourceCompatibility = "21"
-        targetCompatibility = "21"
+        sourceCompatibility = "25"
+        targetCompatibility = "25"
     }
 
     buildSearchableOptions {
@@ -188,8 +187,9 @@ tasks {
 }
 
 kotlin {
+    jvmToolchain(25)
     compilerOptions {
         jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
     }
 }
