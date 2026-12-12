@@ -51,6 +51,8 @@
   these characters.
 - Fixed the plugin description and the README of newly generated projects linking to an outdated repository. They now link
   to the Forgejo repository and issue tracker.
+- Fixed new extension and theme projects created without a description failing to enable in Blender. The generated
+  `blender_manifest.toml` now uses "A Blender add-on" or "A Blender theme" as the tagline when the description is blank.
 
 ### Known Issues
 

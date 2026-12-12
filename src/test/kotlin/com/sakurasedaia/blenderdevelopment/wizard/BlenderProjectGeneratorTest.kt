@@ -139,6 +139,27 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
         assertTrue(mainScript.contains("\"name\" : \"Say \\\"hi\\\" C:\\\\tmp\\nブレンダー 🎨\","))
     }
 
+    /** Verifies that a blank description produces a non-empty, type-based tagline, because Blender rejects an empty one. */
+    fun testBlankDescriptionUsesProjectTypeTagline() {
+        listOf(
+            BlenderProjectGenerator.PROJECT_TYPE_EXTENSION to "A Blender add-on",
+            BlenderProjectGenerator.PROJECT_TYPE_THEME to "A Blender theme",
+        ).forEach { (projectType, expectedTagline) ->
+            listOf("", "   ").forEach { blankDescription ->
+                val baseDir = myFixture.tempDirFixture.findOrCreateDir("tagline-$projectType-${blankDescription.length}")
+                addContentRoot(module, baseDir)
+                val input = sampleManifest(baseDir, nestSourceInSrc = false, projectType = projectType).copy(description = blankDescription)
+
+                val result = runBlocking(Dispatchers.Default) { BlenderProjectGenerator(input).generateNewProject(module, baseDir, testSdk()) }
+
+                assertTrue(result is Result.Success)
+                val manifest = Toml { ignoreUnknownKeys = true }
+                    .decodeFromString<BlenderManifest>(VfsUtil.loadText(baseDir.findChild("blender_manifest.toml")!!))
+                assertEquals(expectedTagline, manifest.tagline)
+            }
+        }
+    }
+
     /** Verifies that an extension project gets a selected launch configuration plus build and validate configurations. */
     fun testExtensionGenerationCreatesLaunchBuildAndValidateConfigurations() {
         val baseDir = myFixture.tempDirFixture.findOrCreateDir("run-config-extension")

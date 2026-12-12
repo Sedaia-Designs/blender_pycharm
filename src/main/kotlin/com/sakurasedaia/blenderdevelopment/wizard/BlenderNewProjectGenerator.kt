@@ -268,6 +268,8 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
                 PROJECT_TYPE_THEME -> "theme"
                 else -> ""
             }
+        // Blender rejects an empty tagline, so a blank description falls back to a type-based default such as "A Blender add-on".
+        val tagline = data.description.takeUnless { it.isNullOrBlank() } ?: MessageBundle.message("ui.project.wizard.manifest.default.tagline", projectType)
 
         PluginResources.createFromTemplate(
             project = project,
@@ -280,7 +282,7 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
             "extensionId" to data.extensionId.toml(),
             "extensionVersion" to data.extensionVersion.toml(),
             "name" to data.name.toml(),
-            "description" to data.description.toml(),
+            "tagline" to tagline.toml(),
             "author" to data.author.toml(),
             "extensionType" to projectType.toml(),
 
