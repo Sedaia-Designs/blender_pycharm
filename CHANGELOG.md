@@ -63,6 +63,11 @@
   saved version of that file.
 - Failures to enable the add-on or extension inside Blender are not reported in the IDE.
 - If the debugger fails to attach, Blender keeps waiting for it and stops responding until it is closed.
+- Debug only attaches when the project's Python debugger backend is set to debugpy. With pydevd selected, the debugger
+  does not attach and the IDE log reports that no runner was found for the Blender debug attach configuration.
+- Blender 4.x ignores the Blender log level setting and prints "not a number", because those versions expect a numeric
+  log level.
+- Each add-on reload logs a rejected-message warning in the IDE log.
 
 ## [1.0.0-beta.3] - 2026-08-16
 
