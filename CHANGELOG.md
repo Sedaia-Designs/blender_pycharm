@@ -2,7 +2,7 @@
 
 # Blender Development for PyCharm Changelog
 
-## [Unreleased]
+## [1.0.0-beta.4] - 2026-12-12
 
 ### Added
 
@@ -22,7 +22,7 @@
 
 ### Changed
 
-- Raised the minimum supported PyCharm version to 2026.2.
+- Raised the minimum supported PyCharm version to 2026.2. PyCharm 2026.1 continues to receive 1.0.0-beta.3.
 - Expanded Blender installation discovery to find nested macOS application bundles and Blender installations managed through
   Homebrew on macOS and Linux.
 - Changing the target Blender version now installs the new stubs first and then removes every other `fake-bpy-module`
