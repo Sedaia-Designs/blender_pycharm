@@ -28,6 +28,7 @@ import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.AlignX
+import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
 import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.panel
@@ -260,6 +261,8 @@ internal class BlenderToolWindowView(private val project: Project, parentDisposa
                 button(MessageBundle.message("ui.toolwindow.group.debugger.reload")) {
                     onReloadRequested()
                 }
+            }
+            row {
                 button(MessageBundle.message("ui.toolwindow.workspace.save")) {
                         onSaveWorkspaceConfigRequested()
                     }
@@ -284,7 +287,10 @@ internal class BlenderToolWindowView(private val project: Project, parentDisposa
                     .validationOnInput {
                         blendFileValidationMessage()?.let { message -> error(message) }
                     }
-                    .comment(MessageBundle.message("ui.toolwindow.group.environment.blend-file-to-open.comment"))
+                    .comment(
+                        MessageBundle.message("ui.toolwindow.group.environment.blend-file-to-open.comment"),
+                        maxLineLength = MAX_LINE_LENGTH_WORD_WRAP,
+                    )
                     .applyToComponent {
                         blendFileToOpenField = this
                         addDocumentListener(textField, ::emitBlenderFileToOpen)

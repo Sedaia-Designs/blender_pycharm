@@ -116,6 +116,17 @@ class BlenderToolWindowViewTest : BasePlatformTestCase() {
         assertNotNull(saveButton.toolTipText)
     }
 
+    fun testReloadAndSaveWorkspaceButtonsAreOnSeparateRowsSoTheyDoNotWidenTheMinimumWidth() {
+        val view = BlenderToolWindowView(project, testRootDisposable)
+        layOut(view.component)
+        val buttons = descendantsOf(view.component).filterIsInstance<JButton>()
+
+        val reloadButton = buttons.single { it.text == "Reload Add-On" }
+        val saveButton = buttons.single { it.text == "Save Workspace Configuration" }
+
+        assertTrue(yIn(view.component, saveButton) >= yIn(view.component, reloadButton) + reloadButton.height)
+    }
+
     private fun state(
         blenderPath: String,
         installs: List<PluginConfig.BlendInstallInfo> = listOf(install(name = "Blender 4.5", path = "/Applications/Blender.app")),
@@ -146,4 +157,22 @@ class BlenderToolWindowViewTest : BasePlatformTestCase() {
         container.components.flatMap { component ->
             listOf(component) + if (component is Container) descendantsOf(component) else emptyList()
         }
+
+    private fun layOut(component: java.awt.Component) {
+        component.setSize(LAYOUT_WIDTH, LAYOUT_HEIGHT)
+        layOutRecursively(component)
+    }
+
+    private fun layOutRecursively(component: java.awt.Component) {
+        component.doLayout()
+        if (component is Container) component.components.forEach(::layOutRecursively)
+    }
+
+    private fun yIn(root: java.awt.Component, component: java.awt.Component): Int =
+        javax.swing.SwingUtilities.convertPoint(component.parent, component.location, root).y
+
+    private companion object {
+        const val LAYOUT_WIDTH = 600
+        const val LAYOUT_HEIGHT = 2000
+    }
 }
