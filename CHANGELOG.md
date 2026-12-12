@@ -45,6 +45,8 @@
   under more than one spelling.
 - Fixed the Blender tool window and settings page refusing to shrink. Action buttons now stack, version cache buttons sit on
   their own row, and long text wraps.
+- Fixed the `--access-token` value of Blender extension commands being written to `idea.log`. Process diagnostics now mask
+  secret values as `***`.
 
 ## [1.0.0-beta.3] - 2026-08-16
 
