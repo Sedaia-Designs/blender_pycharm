@@ -43,6 +43,8 @@
 - Fixed new projects failing to build or validate when the name, tagline, maintainer, tags, or other wizard text contained
   quotes, backslashes, or line breaks. The generated `blender_manifest.toml`, `pyproject.toml`, and `__init__.py` now escape
   these characters.
+- Fixed the plugin description and the README of newly generated projects linking to an outdated repository. They now link
+  to the Forgejo repository and issue tracker.
 
 ## [1.0.0-beta.3] - 2026-08-16
 

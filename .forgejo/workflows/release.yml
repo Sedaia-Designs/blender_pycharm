@@ -1,0 +1,72 @@
+name: Release
+
+# Forgejo has no reviewer-gated environments and cannot hand artifacts between runs, so one manually
+# dispatched run builds, verifies, and (only when publish is true) publishes the same bytes.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified build as a Forgejo release and to JetBrains Marketplace
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-publication
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          test -n "$DEFAULT_BRANCH"
+          test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" || { printf 'Releases run only from %s.\n' "$DEFAULT_BRANCH" >&2; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: https://github.com/actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: https://github.com/actions/setup-python@v5
+        with:
+          python-version: '3.11.7'
+      - uses: https://github.com/astral-sh/setup-uv@v7
+        with:
+          version: '0.11.7'
+      - name: Build and verify release
+        run: bash scripts/ci-gates.sh prepare
+      - name: Record source identity
+        run: |
+          printf 'SOURCE_SHA=%s\n' "$GITHUB_SHA" >> .release/release.env
+          printf 'SOURCE_RUN_ID=%s\n' "$GITHUB_RUN_ID" >> .release/release.env
+      - uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: validated-release
+          path: |
+            build/distributions/BlenderPythonDevelopment-*.zip
+            .release/release.env
+            .release/release-notes.md
+            .release/SHA256SUMS
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+      - name: Publish Forgejo release
+        if: ${{ github.event.inputs.publish == 'true' }}
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/publish-forgejo-release.sh
+      - name: Publish the validated plugin to Marketplace
+        if: ${{ github.event.inputs.publish == 'true' }}
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+        run: bash scripts/publish-validated-marketplace.sh

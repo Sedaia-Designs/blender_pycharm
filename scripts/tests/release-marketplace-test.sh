@@ -21,8 +21,8 @@ assert_fails() {
   fi
 }
 
-if ! release_marketplace_usage | grep -q -- 'GitHub publication workflow'; then
-  printf 'FAIL: usage does not describe GitHub Marketplace publication.\n' >&2
+if ! release_marketplace_usage | grep -q -- 'Forgejo release workflow'; then
+  printf 'FAIL: usage does not describe the Forgejo release workflow.\n' >&2
   exit 1
 fi
 

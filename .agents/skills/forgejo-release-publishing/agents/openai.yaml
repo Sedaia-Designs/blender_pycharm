@@ -1,0 +1,4 @@
+interface:
+  display_name: "Forgejo Release Publishing"
+  short_description: "Publish manual Forgejo releases and sync portfolio data"
+  default_prompt: "Use $forgejo-release-publishing to publish the next Forgejo plugin release and synchronize its portfolio entry."

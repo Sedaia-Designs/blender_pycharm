@@ -13,7 +13,7 @@ for command_name in uv gradlew; do
   chmod +x "$test_root/bin/$command_name"
 done
 cp "$test_root/bin/gradlew" "$test_root/gradlew"
-for test_name in prepare-github-release-test release-marketplace-test local-github-ci-test ci-gates-test verify-downloaded-release-test; do
+for test_name in prepare-release-test release-marketplace-test local-ci-test ci-gates-test publish-forgejo-release-test; do
   printf '#!/usr/bin/env bash\nif [ "${CI_GATE_NAME:-}" = "${FAIL_GATE:-}" ]; then exit 17; fi\nexit 0\n' > "$test_root/scripts/tests/$test_name.sh"
 done
 
@@ -33,11 +33,7 @@ for gate in lock python ruff spotless jvm release-scripts plugin-config plugin-v
   fi
 done
 
-if ! grep -qF 'run: bash scripts/verify-downloaded-release.sh' "$project_root/.github/workflows/publish.yml"; then
-  printf 'FAIL: publication does not verify the downloaded artifact.\n' >&2
-  exit 1
-fi
-if ! grep -qF 'run: bash scripts/ci-gates.sh prepare' "$project_root/.github/workflows/validate.yml"; then
+if ! grep -qF 'run: bash scripts/ci-gates.sh prepare' "$project_root/.forgejo/workflows/release.yml"; then
   printf 'FAIL: release preparation bypasses the shared gate runner.\n' >&2
   exit 1
 fi

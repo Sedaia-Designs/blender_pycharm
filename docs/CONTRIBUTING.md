@@ -4,7 +4,7 @@ Thank you for your interest in contributing to this project! I welcome any and a
 
 There are a few ways one can contribute to the project, those are:
 
-- Creating a bug report/feature request on the [Issue Tracker](https://github.com/SakuraSedaia/PycharmBlenderWiki/issues)
+- Creating a bug report/feature request on the [Issue Tracker](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues)
 - Assisting in i18n localization
 - Forking and assisting in development of the source
 
@@ -21,7 +21,7 @@ There are a few ways one can contribute to the project, those are:
 
 1. **Fork and Clone** the repository:
    ```bash
-   git clone <your-github-fork-url>
+   git clone <your-fork-url>
    cd blender_pycharm
    ```
 2. **Open the project** in IntelliJ IDEA.
@@ -30,7 +30,7 @@ There are a few ways one can contribute to the project, those are:
 
 ### Validate changes
 
-Run the complete GitHub Actions gate sequence locally with `bash scripts/local-github-ci.sh validate`. To validate a release ZIP and its checksum too, run `bash scripts/local-github-ci.sh prepare`. The Docker context excludes `.env/` and `.venv/`. For focused checks, use `uv lock --check`, `uv run --locked --python 3.11.7 pytest`, `uv run --locked --python 3.11.7 ruff check --no-fix src/main/python src/test/python`, `uv run --locked --python 3.11.7 ruff format --check src/main/python src/test/python`, and `./gradlew spotlessCheck test verifyPluginProjectConfiguration verifyPlugin --no-daemon`.
+Run the complete Forgejo Actions gate sequence locally with `bash scripts/local-ci.sh validate`. To validate a release ZIP and its checksum too, run `bash scripts/local-ci.sh prepare`. The Docker context excludes `.env/` and `.venv/`. For focused checks, use `uv lock --check`, `uv run --locked --python 3.11.7 pytest`, `uv run --locked --python 3.11.7 ruff check --no-fix src/main/python src/test/python`, `uv run --locked --python 3.11.7 ruff format --check src/main/python src/test/python`, and `./gradlew spotlessCheck test verifyPluginProjectConfiguration verifyPlugin --no-daemon`.
 
 ### Make changes
 

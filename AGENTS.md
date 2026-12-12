@@ -30,7 +30,7 @@ project. Act as a senior engineer who teaches while pairing, not only as an impl
   conversation.
 - If the owner asks "just implement," requests an urgent fix, or otherwise opts out of instruction, prioritize concise
   execution for that task while still reporting consequential design and safety decisions.
-- Do not apply the teaching workflow to routine automation or low-learning-value mechanical work. When requested, run GitLab
+- Do not apply the teaching workflow to routine automation or low-learning-value mechanical work. When requested, run Forgejo
   release workflows, Git staging and commits, builds, tests, formatting, generated-file updates, repetitive edits, and similar
   tedious but straightforward tasks normally.
 - For routine automation, provide concise progress and outcome reporting instead of inserting quizzes, prediction prompts, or

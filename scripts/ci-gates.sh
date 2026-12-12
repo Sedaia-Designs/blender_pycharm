@@ -16,11 +16,11 @@ run_gate() {
     spotless) ./gradlew spotlessCheck --no-daemon ;;
     jvm) ./gradlew compileKotlin test --no-daemon ;;
     release-scripts)
-      bash scripts/tests/prepare-github-release-test.sh
+      bash scripts/tests/prepare-release-test.sh
       bash scripts/tests/release-marketplace-test.sh
-      bash scripts/tests/local-github-ci-test.sh
+      bash scripts/tests/local-ci-test.sh
       bash scripts/tests/ci-gates-test.sh
-      bash scripts/tests/verify-downloaded-release-test.sh
+      bash scripts/tests/publish-forgejo-release-test.sh
       ;;
     plugin-config) ./gradlew verifyPluginProjectConfiguration --no-daemon ;;
     plugin-verifier) ./gradlew verifyPlugin --no-daemon ;;
@@ -43,7 +43,7 @@ case "${1:-validate}" in
     ./gradlew clean --no-daemon
     run_validation
     ./gradlew buildPlugin --no-daemon
-    bash scripts/prepare-github-release.sh .release
+    bash scripts/prepare-release.sh .release
     bash scripts/check-release-artifact.sh .release
     ;;
   *) printf 'Usage: %s [validate|prepare|gate NAME]\n' "$0" >&2; exit 2 ;;

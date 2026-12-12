@@ -53,20 +53,20 @@ The [Blender Development documentation](https://docs.blender-development.sakura-
 - [Troubleshooting](https://docs.blender-development.sakura-sedaia.tech/guides/troubleshooting/)
 - [Contributing and building from source](https://docs.blender-development.sakura-sedaia.tech/development/contributing/)
 
-Release changes are recorded in the [changelog](CHANGELOG.md). Bugs and feature requests are tracked in the [Forgejo issue tracker](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues). External contributions are not accepted at this time, and accounts on the Forgejo instance are created by its administrators only. Copies on GitHub and GitLab are mirrors; pull requests opened there will not be merged.
+Release changes are recorded in the [changelog](CHANGELOG.md). Bugs and feature requests are tracked in the [Forgejo issue tracker](https://git.sedaia-designs.org/Sedaia-Designs/blender_pycharm/issues). External contributions are not accepted at this time, and accounts on the Forgejo instance are created by its administrators only. Copies on GitHub are mirrors; pull requests opened there will not be merged.
 
-## Local GitHub CI validation
+## Local CI validation
 
-The required validation gates and release preparation can run in a Docker container using the same gate runner as GitHub Actions. Docker Desktop with Docker Compose is required.
+The required validation gates and release preparation can run in a Docker container using the same gate runner as Forgejo Actions. Docker Desktop with Docker Compose is required.
 
 ```shell
-bash scripts/local-github-ci.sh validate
-bash scripts/local-github-ci.sh prepare
+bash scripts/local-ci.sh validate
+bash scripts/local-ci.sh prepare
 ```
 
 `validate` runs the lockfile, Python, Ruff, Spotless, JVM, release-script, project configuration, and Plugin Verifier gates. `prepare` additionally builds and checks the ZIP and writes its checksum manifest. The harness never publishes, reads signing credentials, or includes `.env/` or `.venv/` in its Docker build context. Set `LOCAL_CI_PLATFORM` only when intentionally testing a different container architecture.
 
-GitHub Actions runs the same gates on pushes and pull requests. To prepare a release, dispatch **Validate and prepare release** on the default branch; its successful run stores the ZIP, release notes, metadata, and SHA-256 manifest for 30 days. Then dispatch **Publish validated release** with that run ID. The publication workflow verifies the source commit and checksum before creating the GitHub release and signing the validated ZIP for JetBrains Marketplace. Configure the `release-publication` GitHub environment and its reviewers where supported, and provide `PUBLISH_TOKEN`, `PRIVATE_KEY`, and `CERTIFICATE_CHAIN` as repository or environment secrets.
+Forgejo Actions runs the same gates on pushes and pull requests to `main`. To release, dispatch the **Release** workflow on the default branch. With `publish` unchecked, it runs every gate, builds and verifies the ZIP, and stores the ZIP, release notes, metadata, and SHA-256 manifest as a run artifact for 30 days for review. With `publish` checked, the same run then creates the tag and Forgejo release, verifies the uploaded assets against the checksum manifest, and signs and publishes the verified ZIP to JetBrains Marketplace. Forgejo has no reviewer-gated environments, so dispatching with `publish` checked is the approval step. Provide `PUBLISH_TOKEN`, `PRIVATE_KEY`, and `CERTIFICATE_CHAIN` as repository Actions secrets.
 
 ## License
 

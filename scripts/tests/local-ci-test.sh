@@ -20,7 +20,7 @@ if ! grep -qxF '.release' "$project_root/.gitignore"; then
 fi
 
 if ! grep -qF 'platform: ${LOCAL_CI_PLATFORM:-linux/amd64}' "$project_root/docker-compose.local-ci.yml"; then
-  printf 'FAIL: Local CI does not default to the GitHub runner architecture.\n' >&2
+  printf 'FAIL: Local CI does not default to the Forgejo runner architecture.\n' >&2
   exit 1
 fi
 
@@ -29,19 +29,24 @@ if ! grep -qF 'GRADLE_OPTS: -Dorg.gradle.vfs.watch=false' "$project_root/docker-
   exit 1
 fi
 
-if ! grep -qF 'bash scripts/prepare-github-release.sh .release' "$project_root/scripts/ci-gates.sh"; then
+if ! grep -qF 'bash scripts/prepare-release.sh .release' "$project_root/scripts/ci-gates.sh"; then
   printf 'FAIL: Local CI does not prepare release metadata.\n' >&2
   exit 1
 fi
 
-if ! grep -qF 'bash scripts/ci-gates.sh validate' "$project_root/.github/workflows/validate.yml"; then
-  printf 'FAIL: GitHub validation does not use the local gate runner.\n' >&2
+if ! grep -qF 'bash scripts/ci-gates.sh validate' "$project_root/.forgejo/workflows/validate.yml"; then
+  printf 'FAIL: Forgejo validation does not use the local gate runner.\n' >&2
   exit 1
 fi
 
-if ! grep -qF 'gh release create' "$project_root/scripts/publish-github-release.sh"; then
-  printf 'FAIL: GitHub release publication is missing.\n' >&2
+if ! grep -qF 'bash scripts/publish-forgejo-release.sh' "$project_root/.forgejo/workflows/release.yml"; then
+  printf 'FAIL: Forgejo release publication is missing.\n' >&2
   exit 1
 fi
 
-printf 'All local GitHub CI harness tests passed.\n'
+if [ -d "$project_root/.github/workflows" ]; then
+  printf 'FAIL: the GitHub mirror still carries workflows.\n' >&2
+  exit 1
+fi
+
+printf 'All local CI harness tests passed.\n'

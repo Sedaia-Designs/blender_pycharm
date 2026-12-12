@@ -21,9 +21,9 @@ release_marketplace_usage() {
 Usage: scripts/release-marketplace.sh [options]
 
 Builds and publishes the release declared in build.gradle.kts to the
-JetBrains Marketplace dev or default channel. The GitHub publication workflow uses this script after
-the manually approved GitHub release succeeds; it also remains available for
-local validation and publication recovery.
+JetBrains Marketplace dev or default channel. The Forgejo release workflow publishes
+through scripts/publish-validated-marketplace.sh instead; this script remains available
+for local validation and publication recovery.
 
 Options:
   --check       Build and validate release inputs without signing, protected-secret
@@ -100,8 +100,8 @@ main() {
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   project_root="$(cd "$script_dir/.." && pwd)"
 
-  # shellcheck source=prepare-github-release.sh
-  source "$script_dir/prepare-github-release.sh"
+  # shellcheck source=prepare-release.sh
+  source "$script_dir/prepare-release.sh"
 
   gradle_version="$(read_gradle_version "$project_root/build.gradle.kts")"
   release_version="$(release_version_from_gradle_version "$gradle_version")"

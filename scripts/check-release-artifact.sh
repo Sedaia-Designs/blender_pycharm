@@ -7,7 +7,7 @@ metadata="$release_dir/release.env"
 test -s "$metadata"
 test -s "$release_dir/release-notes.md"
 
-# The metadata file contains only the four values emitted by prepare-github-release.sh.
+# The metadata file contains only the four values emitted by prepare-release.sh.
 asset_name="$(sed -n 's/^ASSET_NAME=//p' "$metadata")"
 release_version="$(sed -n 's/^RELEASE_VERSION=//p' "$metadata")"
 tag_name="$(sed -n 's/^TAG_NAME=//p' "$metadata")"
