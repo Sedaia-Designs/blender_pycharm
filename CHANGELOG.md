@@ -17,7 +17,8 @@
 - Added a warning before installing stubs when the interpreter's Python major.minor version differs from the Python bundled
   with the target Blender version. Installation continues.
 - Added Blender 5.1 to the built-in version table, so it resolves to `fake-bpy-module-5.1` stubs and its bundled Python.
-- Added **Start Blender**, **Build Extension**, and **Validate Extension** run configurations to newly generated projects.
+- Added a **Run Extension** run configuration to newly generated projects. Extension and theme projects also get **Build
+  Extension** and **Validate Extension** run configurations.
 
 ### Changed
 
@@ -50,6 +51,15 @@
   these characters.
 - Fixed the plugin description and the README of newly generated projects linking to an outdated repository. They now link
   to the Forgejo repository and issue tracker.
+
+### Known Issues
+
+- Runtime actions still target the most recently registered Blender session when multiple sessions are active.
+- Reload on save can reload the previous version of a file, and saving several files sends one reload per file.
+- **Run Script** runs the file in the active editor rather than the file selected in the Project view, and runs the last
+  saved version of that file.
+- Failures to enable the add-on or extension inside Blender are not reported in the IDE.
+- If the debugger fails to attach, Blender keeps waiting for it and stops responding until it is closed.
 
 ## [1.0.0-beta.3] - 2026-08-16
 

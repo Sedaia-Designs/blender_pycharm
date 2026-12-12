@@ -24,7 +24,7 @@ The Template comes pre-configured with three Run Configurations:
 - **Run Extension**: Runs your extension in Blender and auto-reloads the extension when a file is saved
 
 1.  Open **Run > Edit Configurations...**.
-2.  Select the **Start Blender** configuration.
+2.  Select the **Run Extension** configuration.
 3.  Click **Run** to download and start Blender with your extension automatically linked and enabled.
 
 ## Building and Validating
