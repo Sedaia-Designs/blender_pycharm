@@ -15,7 +15,6 @@ internal class BlenderSettingsController(
     fun apply() {
         val form = view.readForm()
         config.setBlenderInstallPath(form.blenderInstallPath)
-        config.setCodeCompletionPath(form.codeCompletionPath)
         config.setLogPath(form.logPath)
         config.setDownloadPath(form.downloadPath)
         config.setClearDownloadsAfterInstall(form.clearDownloadsAfterInstall)
@@ -26,7 +25,6 @@ internal class BlenderSettingsController(
     private fun readConfig(): BlenderSettingsForm =
         BlenderSettingsForm(
             blenderInstallPath = config.getBlenderInstallPath(),
-            codeCompletionPath = config.getCodeCompletionPath(),
             logPath = config.getLogPath(),
             downloadPath = config.getDownloadPath(),
             clearDownloadsAfterInstall = config.getClearDownloadsAfterInstall(),

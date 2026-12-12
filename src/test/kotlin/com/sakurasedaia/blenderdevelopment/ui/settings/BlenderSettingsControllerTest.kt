@@ -9,7 +9,6 @@ internal class BlenderSettingsControllerTest : BasePlatformTestCase() {
         val config =
             PluginConfig.getInstance().apply {
                 setBlenderInstallPath("/original/blender")
-                setCodeCompletionPath("/original/completion")
                 setLogPath("/original/logs")
                 setDownloadPath("/original/downloads")
                 setClearDownloadsAfterInstall(true)
@@ -25,7 +24,6 @@ internal class BlenderSettingsControllerTest : BasePlatformTestCase() {
         val original = view.readForm()
         listOf(
                 original.copy(blenderInstallPath = "/modified/blender"),
-                original.copy(codeCompletionPath = "/modified/completion"),
                 original.copy(logPath = "/modified/logs"),
                 original.copy(downloadPath = "/modified/downloads"),
                 original.copy(clearDownloadsAfterInstall = false),
@@ -40,7 +38,6 @@ internal class BlenderSettingsControllerTest : BasePlatformTestCase() {
         val applied =
             BlenderSettingsForm(
                 blenderInstallPath = "/applied/blender",
-                codeCompletionPath = "/applied/completion",
                 logPath = "/applied/logs",
                 downloadPath = "/applied/downloads",
                 clearDownloadsAfterInstall = false,
@@ -52,7 +49,6 @@ internal class BlenderSettingsControllerTest : BasePlatformTestCase() {
         controller.apply()
 
         assertEquals("/applied/blender", config.getBlenderInstallPath())
-        assertEquals("/applied/completion", config.getCodeCompletionPath())
         assertEquals("/applied/logs", config.getLogPath())
         assertEquals("/applied/downloads", config.getDownloadPath())
         assertFalse(config.getClearDownloadsAfterInstall())

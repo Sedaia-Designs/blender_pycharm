@@ -16,7 +16,6 @@ import javax.swing.ScrollPaneConstants
 
 internal class BlenderSettingsView(private val versionManagementView: BlenderVersionManagementView) {
     private val blenderInstallPath = folderField()
-    private val codeCompletionPath = folderField()
     private val logPath = folderField()
     private val downloadPath = TextFieldWithBrowseButton()
     private val clearDownloadsAfterInstall = JBCheckBox(MessageBundle.message("ui.settings.group.download.clear-after-install"))
@@ -27,11 +26,6 @@ internal class BlenderSettingsView(private val versionManagementView: BlenderVer
             row {
                 cell(blenderInstallPath)
                     .comment(MessageBundle.message("ui.settings.group.blender.comment"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
-                    .align(AlignX.FILL)
-            }
-            row {
-                cell(codeCompletionPath)
-                    .comment(MessageBundle.message("ui.settings.group.code-completion.comment"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
                     .align(AlignX.FILL)
             }
             row {
@@ -77,7 +71,6 @@ internal class BlenderSettingsView(private val versionManagementView: BlenderVer
 
     fun renderForm(form: BlenderSettingsForm) {
         blenderInstallPath.text = form.blenderInstallPath
-        codeCompletionPath.text = form.codeCompletionPath
         logPath.text = form.logPath
         downloadPath.text = form.downloadPath
         clearDownloadsAfterInstall.isSelected = form.clearDownloadsAfterInstall
@@ -88,7 +81,6 @@ internal class BlenderSettingsView(private val versionManagementView: BlenderVer
     fun readForm(): BlenderSettingsForm =
         BlenderSettingsForm(
             blenderInstallPath = blenderInstallPath.text,
-            codeCompletionPath = codeCompletionPath.text,
             logPath = logPath.text,
             downloadPath = downloadPath.text,
             clearDownloadsAfterInstall = clearDownloadsAfterInstall.isSelected,

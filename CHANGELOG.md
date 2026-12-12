@@ -26,6 +26,11 @@
 - Changing the target Blender version now installs the new stubs first and then removes every other `fake-bpy-module`
   package, including ones the plugin did not install, while keeping unrelated packages.
 
+### Removed
+
+- Removed the unused code completion libraries install path from plugin Settings. Blender API stubs are installed directly
+  into the project's virtual environment.
+
 ### Fixed
 
 - Fixed external-process cancellation so descendant processes are terminated before the parent is forcibly stopped.

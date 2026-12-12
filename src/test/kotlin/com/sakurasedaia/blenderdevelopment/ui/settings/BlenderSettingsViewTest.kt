@@ -29,7 +29,6 @@ internal class BlenderSettingsViewTest : BasePlatformTestCase() {
     private fun form(): BlenderSettingsForm =
         BlenderSettingsForm(
             blenderInstallPath = "/blender",
-            codeCompletionPath = "/completion",
             logPath = "/logs",
             downloadPath = "/downloads",
             clearDownloadsAfterInstall = false,

@@ -34,7 +34,6 @@ class PluginConfigTest : BasePlatformTestCase() {
 
     fun testDefaultStateIsInitialized() {
         assertTrue(config.getBlenderInstallPath().isNotBlank())
-        assertTrue(config.getCodeCompletionPath().isNotBlank())
         assertTrue(config.getDownloadPath().isNotBlank())
         assertTrue(config.getLogPath().isNotBlank())
         assertTrue(config.getClearDownloadsAfterInstall())
@@ -52,7 +51,6 @@ class PluginConfigTest : BasePlatformTestCase() {
         val env = mapOf("BLENDER_SYSTEM_SCRIPTS" to "/tmp/scripts")
 
         config.setBlenderInstallPath("/tmp/blender")
-        config.setCodeCompletionPath("/tmp/fake-bpy")
         config.setDownloadPath("/tmp/downloads")
         config.setLogPath("/tmp/logs")
         config.setClearDownloadsAfterInstall(false)
@@ -62,7 +60,6 @@ class PluginConfigTest : BasePlatformTestCase() {
         config.setGlobalEnvironmentVariables(env)
 
         assertEquals("/tmp/blender", config.getBlenderInstallPath())
-        assertEquals("/tmp/fake-bpy", config.getCodeCompletionPath())
         assertEquals("/tmp/downloads", config.getDownloadPath())
         assertEquals("/tmp/logs", config.getLogPath())
         assertFalse(config.getClearDownloadsAfterInstall())

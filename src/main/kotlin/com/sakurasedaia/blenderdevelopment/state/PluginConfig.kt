@@ -86,14 +86,12 @@ class PluginConfig(private val coroutineScope: CoroutineScope) : PersistentState
         // Temporary example setting will be filled out later with proper settings
         var blenderInstallPath: String =
             "${PathManager.getSystemPath()}/BlenderExtensions/Applications/", // Portable Blender application bundles
-        // TODO(V1): Connect this legacy stub path to installation behavior or remove it from persisted state.
-        var bpyApiInstallPath: String = "${PathManager.getSystemPath()}/BlenderExtensions/CodeCompletion/", // Installs for Fake-Bpy-Module
         var downloadPath: String = "${PathManager.getSystemPath()}/BlenderExtensions/Downloads/",
         var clearDownloadsAfterInstall: Boolean = true,
         // TODO(V1): Enforce this cache limit after downloads or remove the unsupported setting.
         var downloadCacheMaxSize: Int = 2,
         var logPath: String =
-            "${PathManager.getLogPath()}/BlenderExtensions/", // TODO: Change the default to the same path as the Intellij `idea.log` file,
+            "${PathManager.getLogPath()}/BlenderExtensions/", // TODO: Change the default to the same path as the IntelliJ `idea.log` file,
         // but save alongside in a `blender-development.log` file.
         var detectedBlender: List<BlendInstallInfo> = mutableListOf(),
         var minimumBlenderVersion: String = DEFAULT_MINIMUM_BLENDER_VERSION,
@@ -103,7 +101,6 @@ class PluginConfig(private val coroutineScope: CoroutineScope) : PersistentState
         fun toSnapshot(): PluginSnapshot {
             return PluginSnapshot(
                 blenderInstallPath = blenderInstallPath,
-                codeCompletionPath = bpyApiInstallPath,
                 downloadPath = downloadPath,
                 clearDownloadsAfterInstall = clearDownloadsAfterInstall,
                 downloadCacheMaxSize = downloadCacheMaxSize,
@@ -131,7 +128,6 @@ class PluginConfig(private val coroutineScope: CoroutineScope) : PersistentState
     /** Immutable observable application-level state */
     data class PluginSnapshot(
         val blenderInstallPath: String,
-        val codeCompletionPath: String,
         val downloadPath: String,
         val clearDownloadsAfterInstall: Boolean,
         val downloadCacheMaxSize: Int,
@@ -170,18 +166,6 @@ class PluginConfig(private val coroutineScope: CoroutineScope) : PersistentState
 
     /** Returns the configured folder used to store Blender application bundles. */
     fun getBlenderInstallPath(): String = state.blenderInstallPath
-
-    /**
-     * Sets the path to the Fake-Bpy-Module installation.
-     *
-     * @param path path to the Fake-Bpy-Module installation.
-     */
-    fun setCodeCompletionPath(path: String) {
-        updateState { bpyApiInstallPath = path }
-    }
-
-    /** Returns the configured installation folder for Fake-Bpy-Module stubs. */
-    fun getCodeCompletionPath(): String = state.bpyApiInstallPath
 
     /**
      * Sets the path to the log file.
