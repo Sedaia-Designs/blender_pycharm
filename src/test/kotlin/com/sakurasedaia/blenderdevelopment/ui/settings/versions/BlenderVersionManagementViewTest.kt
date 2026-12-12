@@ -161,6 +161,18 @@ internal class BlenderVersionManagementViewTest : BasePlatformTestCase() {
             }
     }
 
+    fun testCacheButtonsSitBelowMinimumVersionFieldSoTheyDoNotWidenTheMinimumWidth() {
+        val view = BlenderVersionManagementView()
+        layOut(view.component())
+
+        val field = minimumVersionField(view)
+        val refreshButton = textButton(view, "ui.settings.group.versions.refresh.button")
+        val clearButton = textButton(view, "ui.settings.group.versions.clear-cache.button")
+
+        assertTrue(yIn(view.component(), refreshButton) >= yIn(view.component(), field) + field.height)
+        assertEquals(yIn(view.component(), refreshButton), yIn(view.component(), clearButton))
+    }
+
     private fun state(
         rows: List<BlenderVersionSettingsRow> = emptyList(),
         selectedVersion: BlenderVersion? = null,
@@ -221,4 +233,22 @@ internal class BlenderVersionManagementViewTest : BasePlatformTestCase() {
         container.components.flatMap { component ->
             listOf(component) + if (component is Container) descendantsOf(component) else emptyList()
         }
+
+    private fun layOut(component: java.awt.Component) {
+        component.setSize(LAYOUT_WIDTH, LAYOUT_HEIGHT)
+        layOutRecursively(component)
+    }
+
+    private fun layOutRecursively(component: java.awt.Component) {
+        component.doLayout()
+        if (component is Container) component.components.forEach(::layOutRecursively)
+    }
+
+    private fun yIn(root: java.awt.Component, component: java.awt.Component): Int =
+        javax.swing.SwingUtilities.convertPoint(component.parent, component.location, root).y
+
+    private companion object {
+        const val LAYOUT_WIDTH = 600
+        const val LAYOUT_HEIGHT = 1000
+    }
 }

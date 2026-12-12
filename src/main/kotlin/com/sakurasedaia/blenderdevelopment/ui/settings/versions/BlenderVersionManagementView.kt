@@ -5,6 +5,7 @@ import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.AlignY
+import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.table.JBTable
@@ -97,7 +98,7 @@ internal class BlenderVersionManagementView(isValidMinorVersion: (String) -> Boo
 
     private val root = panel {
         row {
-            label(MessageBundle.message("ui.settings.group.versions.management.comment"))
+            text(MessageBundle.message("ui.settings.group.versions.management.comment"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
         }
         row {
             cell(ScrollPaneFactory.createScrollPane(table, false)).align(AlignX.FILL).resizableColumn()
@@ -136,6 +137,8 @@ internal class BlenderVersionManagementView(isValidMinorVersion: (String) -> Boo
                     else error(MessageBundle.message("ui.settings.group.versions.minimum-version.validation"))
                 }
                 .applyToComponent { minimumBlenderVersion = this }
+        }
+        row {
             cell(refreshVersionCacheButton)
             cell(clearVersionCacheButton)
         }
@@ -143,7 +146,7 @@ internal class BlenderVersionManagementView(isValidMinorVersion: (String) -> Boo
             cell(lastRefreshedLabel)
         }
         row {
-            label(MessageBundle.message("ui.settings.group.versions.management.indev.warning"))
+            text(MessageBundle.message("ui.settings.group.versions.management.indev.warning"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
         }
     }
 

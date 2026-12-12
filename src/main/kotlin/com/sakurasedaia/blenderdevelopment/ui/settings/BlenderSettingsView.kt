@@ -6,6 +6,7 @@ import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.AlignX
+import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
 import com.intellij.ui.dsl.builder.panel
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
 import com.sakurasedaia.blenderdevelopment.ui.components.EnvironmentVariablesTable
@@ -24,16 +25,24 @@ internal class BlenderSettingsView(private val versionManagementView: BlenderVer
     private val root = panel {
         group(MessageBundle.message("ui.settings.group.filepaths.title")) {
             row {
-                cell(blenderInstallPath).comment(MessageBundle.message("ui.settings.group.blender.comment")).align(AlignX.FILL)
+                cell(blenderInstallPath)
+                    .comment(MessageBundle.message("ui.settings.group.blender.comment"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
+                    .align(AlignX.FILL)
             }
             row {
-                cell(codeCompletionPath).comment(MessageBundle.message("ui.settings.group.code-completion.comment")).align(AlignX.FILL)
+                cell(codeCompletionPath)
+                    .comment(MessageBundle.message("ui.settings.group.code-completion.comment"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
+                    .align(AlignX.FILL)
             }
             row {
-                cell(logPath).comment(MessageBundle.message("ui.settings.group.log.comment")).align(AlignX.FILL)
+                cell(logPath)
+                    .comment(MessageBundle.message("ui.settings.group.log.comment"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
+                    .align(AlignX.FILL)
             }
             row {
-                cell(downloadPath).comment(MessageBundle.message("ui.settings.group.download.comment")).align(AlignX.FILL)
+                cell(downloadPath)
+                    .comment(MessageBundle.message("ui.settings.group.download.comment"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
+                    .align(AlignX.FILL)
             }
             row {
                 cell(clearDownloadsAfterInstall).align(AlignX.FILL)
