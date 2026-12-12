@@ -2,36 +2,6 @@
 
 # Blender Development for PyCharm Changelog
 
-## [Unreleased]
-
-### Added
-
-- Added full code insight for large Blender API stub files. `.pyi` files up to 11,000 KB are now parsed, so completion and
-  Quick Documentation work on `bpy.types` without editing `idea.properties` or restarting the IDE.
-- Added Blender API stub installation for uv-created virtual environments, which do not include pip. uv projects record the
-  stubs with `uv add --dev`, keeping `pyproject.toml` and `uv.lock` in sync.
-- Added a warning before installing stubs when the interpreter's Python major.minor version differs from the Python bundled
-  with the target Blender version. Installation continues.
-- Added Blender 5.1 to the built-in version table, so it resolves to `fake-bpy-module-5.1` stubs and its bundled Python.
-- Added **Start Blender**, **Build Extension**, and **Validate Extension** run configurations to newly generated projects.
-
-### Changed
-
-- Changing the target Blender version now installs the new stubs first and then removes every other `fake-bpy-module`
-  package, including ones the plugin did not install, while keeping unrelated packages.
-- Prepared stable releases for the default JetBrains Marketplace channel while keeping preview releases on `dev`.
-- Aligned the root Python project version with the plugin version, using Python's normalized prerelease spelling.
-
-### Fixed
-
-- Fixed stub installation failing in virtual environments without pip, such as those created by uv.
-- Fixed a failed stub replacement leaving the project without stubs. The previous package now stays until the new one is
-  installed, and files shared between stub versions are restored after older packages are removed.
-- Fixed stub replacement in uv projects reporting a failure when `pyproject.toml` declared the same outdated stub package
-  under more than one spelling.
-- Fixed the Blender tool window and settings page refusing to shrink. Action buttons now stack, version cache buttons sit on
-  their own row, and long text wraps.
-
 ## [1.0.0-beta.4]
 
 ### Added
@@ -44,11 +14,23 @@
   release preparation, Marketplace checks, and code formatting locally.
 - Added GitHub issue templates for bug reports, documentation issues, and feature requests as the first step of the repository
   migration from GitLab. CI/CD remains on GitLab.
+- Added full code insight for large Blender API stub files. `.pyi` files up to 11,000 KB are now parsed, so completion and
+  Quick Documentation work on `bpy.types` without editing `idea.properties` or restarting the IDE.
+- Added Blender API stub installation for uv-created virtual environments, which do not include pip. uv projects record the
+  stubs with `uv add --dev`, keeping `pyproject.toml` and `uv.lock` in sync.
+- Added a warning before installing stubs when the interpreter's Python major.minor version differs from the Python bundled
+  with the target Blender version. Installation continues.
+- Added Blender 5.1 to the built-in version table, so it resolves to `fake-bpy-module-5.1` stubs and its bundled Python.
+- Added **Start Blender**, **Build Extension**, and **Validate Extension** run configurations to newly generated projects.
 
 ### Changed
 
 - Expanded Blender installation discovery to find nested macOS application bundles and Blender installations managed through
   Homebrew on macOS and Linux.
+- Changing the target Blender version now installs the new stubs first and then removes every other `fake-bpy-module`
+  package, including ones the plugin did not install, while keeping unrelated packages.
+- Prepared stable releases for the default JetBrains Marketplace channel while keeping preview releases on `dev`.
+- Aligned the root Python project version with the plugin version, using Python's normalized prerelease spelling.
 
 ### Fixed
 
@@ -56,6 +38,13 @@
 - Fixed Marketplace signing configuration to use CI-provided credentials when available and fall back to local certificate
   files otherwise.
 - Excluded generated release artifacts from version control and local CI build contexts.
+- Fixed stub installation failing in virtual environments without pip, such as those created by uv.
+- Fixed a failed stub replacement leaving the project without stubs. The previous package now stays until the new one is
+  installed, and files shared between stub versions are restored after older packages are removed.
+- Fixed stub replacement in uv projects reporting a failure when `pyproject.toml` declared the same outdated stub package
+  under more than one spelling.
+- Fixed the Blender tool window and settings page refusing to shrink. Action buttons now stack, version cache buttons sit on
+  their own row, and long text wraps.
 
 ## [1.0.0-beta.3] - 2026-08-16
 
