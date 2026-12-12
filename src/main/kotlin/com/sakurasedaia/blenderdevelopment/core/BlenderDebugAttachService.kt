@@ -63,9 +63,11 @@ internal class BlenderDebugAttachService(private val project: Project) {
                 return@submit
             }
 
-            if (setupPayload.debugpyPort <= 0) {
+            if (setupPayload.debugEndpoint == null) {
+                val failureMessage = MessageBundle.message("notification.blender.debug.attach.invalid.endpoint", sessionIdentifier)
+                logger.warn(ErrorTypes.RUNTIME_BOOTSTRAP_FAILED_WITH_DETAILS.format(failureMessage, setupPayload))
                 notifications.sendError(
-                    MessageBundle.message("notification.blender.debug.attach.invalid.port", setupPayload.debugpyPort.toString()),
+                    failureMessage,
                     MessageBundle.message("notification.blender.debug.attach.failed"),
                 )
                 return@submit
@@ -74,16 +76,16 @@ internal class BlenderDebugAttachService(private val project: Project) {
             val mappingSettings = buildPathMappings(setupPayload)
             ApplicationManager.getApplication().invokeLater {
                 runCatching {
-                    when (setupPayload.debugProtocol) {
+                    when (setupPayload.debugEndpoint.protocol) {
                         BlenderDebugProtocol.DEBUGPY_DAP -> {
-                            if (!attachWithDebugpyDap(setupPayload, mappingSettings)) {
+                            if (!attachWithDebugpyDap(setupPayload.debugEndpoint, mappingSettings)) {
                                 throw IllegalStateException(MessageBundle.message("notification.blender.debug.attach.dap.unavailable"))
                             }
-                            logger.debug("Attached Python debugger with DAP protocol to Blender debugpy port ${setupPayload.debugpyPort}.")
+                            logger.debug("Attached Python debugger with DAP protocol to Blender debugpy port ${setupPayload.debugEndpoint.port}.")
                         }
                         BlenderDebugProtocol.PYDEVD -> {
-                            attachWithPydevClientMode(environment, executionResult, setupPayload, mappingSettings)
-                            logger.debug("Attached Python debugger with pydev protocol to Blender debug port ${setupPayload.debugpyPort}.")
+                            attachWithPydevClientMode(environment, executionResult, setupPayload.debugEndpoint, mappingSettings)
+                            logger.debug("Attached Python debugger with pydev protocol to Blender debug port ${setupPayload.debugEndpoint.port}.")
                         }
                     }
                 }
@@ -149,7 +151,7 @@ internal class BlenderDebugAttachService(private val project: Project) {
         return mappingSettings
     }
 
-    private fun attachWithDebugpyDap(setupPayload: BlenderSetupPayload, mappingSettings: PathMappingSettings): Boolean {
+    private fun attachWithDebugpyDap(endpoint: BlenderDebugEndpoint, mappingSettings: PathMappingSettings): Boolean {
         val configurationType =
             ConfigurationTypeUtil.findConfigurationType(PYTHON_DAP_ATTACH_CONFIGURATION_TYPE_ID)
                 ?: run {
@@ -166,13 +168,13 @@ internal class BlenderDebugAttachService(private val project: Project) {
         val settings =
             RunManager.getInstance(project)
                 .createConfiguration(
-                    "Blender Debug Attach (${setupPayload.debugpyPort})",
+                    "Blender Debug Attach (${endpoint.port})",
                     factory,
                 )
         val configuration = settings.configuration
         val configurationClass = configuration.javaClass
 
-        configurationClass.getMethod("setRemoteAddress", String::class.java).invoke(configuration, "127.0.0.1:${setupPayload.debugpyPort}")
+        configurationClass.getMethod("setRemoteAddress", String::class.java).invoke(configuration, "127.0.0.1:${endpoint.port}")
         val pathMappingsSetter =
             configurationClass.methods.firstOrNull { method ->
                 method.name == "setPathMappingSettings" && method.parameterCount == 1
@@ -202,6 +204,8 @@ internal class BlenderDebugAttachService(private val project: Project) {
             }
             ?.invoke(configuration, projectConfig.getJustMyCode())
 
+        // Declared by the bundled python-dap plugin, which is reached only via reflection because its attach API differs between 261 and 262.
+        @Suppress("UnresolvedPluginConfigReference")
         val debugpyRegistry = Registry.get("debugpy.dap.is.enable")
         val wasDebugpyEnabled = debugpyRegistry.asBoolean()
         if (!wasDebugpyEnabled) {
@@ -220,7 +224,7 @@ internal class BlenderDebugAttachService(private val project: Project) {
     private fun attachWithPydevClientMode(
         environment: ExecutionEnvironment,
         executionResult: ExecutionResult,
-        setupPayload: BlenderSetupPayload,
+        endpoint: BlenderDebugEndpoint,
         mappingSettings: PathMappingSettings,
     ) {
         val starter =
@@ -232,7 +236,7 @@ internal class BlenderDebugAttachService(private val project: Project) {
                             executionResult.executionConsole,
                             executionResult.processHandler,
                             "localhost",
-                            setupPayload.debugpyPort,
+                            endpoint.port,
                         )
                     if (mappingSettings.pathMappings.isNotEmpty()) {
                         debugProcess.positionConverter = PyRemotePositionConverter(debugProcess, mappingSettings)

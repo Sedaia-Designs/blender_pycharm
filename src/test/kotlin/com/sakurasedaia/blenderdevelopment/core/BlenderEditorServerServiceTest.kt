@@ -58,8 +58,37 @@ internal class BlenderEditorServerServiceTest : BasePlatformTestCase() {
         assertNotNull(payload)
         assertEquals(session.identifier, payload?.identifier)
         assertEquals(51_234, payload?.blenderPort)
-        assertEquals(56_789, payload?.debugpyPort)
-        assertEquals(BlenderDebugProtocol.DEBUGPY_DAP, payload?.debugProtocol)
+        assertEquals(BlenderDebugEndpoint(56_789, BlenderDebugProtocol.DEBUGPY_DAP), payload?.debugEndpoint)
+    }
+
+    fun testSetupWithoutDebugFieldsRegistersSessionWithoutEndpoint() {
+        assertSetupRegistersWithoutEndpoint { payload ->
+            payload.remove("debugpyPort")
+            payload.remove("debugProtocol")
+        }
+    }
+
+    fun testSetupWithNullDebugFieldsRegistersSessionWithoutEndpoint() {
+        assertSetupRegistersWithoutEndpoint { payload ->
+            payload["debugpyPort"] = null
+            payload["debugProtocol"] = null
+        }
+    }
+
+    fun testPartialDebugEndpointIsRejectedWithoutMutatingSession() {
+        val partialEndpoints: List<(MutableMap<String, Any?>) -> Unit> =
+            listOf(
+                { payload -> payload.remove("debugProtocol") },
+                { payload -> payload.remove("debugpyPort") },
+                { payload -> payload["debugProtocol"] = null },
+                { payload -> payload["debugpyPort"] = null },
+                { payload -> payload["debugProtocol"] = 1 },
+            )
+        partialEndpoints.forEach { mutate ->
+            assertRejectedSetup { session ->
+                objectMapper.writeValueAsString(setupPayload(session.identifier).toMutableMap<String, Any?>().apply(mutate))
+            }
+        }
     }
 
     fun testMissingSignatureIsRejectedWithoutInvalidatingSessionKey() {
@@ -336,7 +365,7 @@ internal class BlenderEditorServerServiceTest : BasePlatformTestCase() {
     }
 
     fun testAbsentRequiredSetupFieldsAreRejectedWithoutMutatingSession() {
-        listOf("blenderPort", "debugpyPort", "scriptsFolder", "pathMappings", "debugProtocol").forEach { field ->
+        listOf("blenderPort", "scriptsFolder", "pathMappings").forEach { field ->
             assertRejectedSetup { session ->
                 objectMapper.writeValueAsString(setupPayload(session.identifier).toMutableMap().apply { remove(field) })
             }
@@ -520,6 +549,20 @@ internal class BlenderEditorServerServiceTest : BasePlatformTestCase() {
         assertEquals(400, response.statusCode())
         assertNotNull(service.findSessionAuthKey(session.identifier))
         assertNull(service.removeSetupPayload(session.identifier))
+    }
+
+    private fun assertSetupRegistersWithoutEndpoint(mutate: (MutableMap<String, Any?>) -> Unit) {
+        val service = BlenderEditorServerService.getInstance(project)
+        val session = service.prepareLaunchSession()
+        val body = objectMapper.writeValueAsString(setupPayload(session.identifier).toMutableMap<String, Any?>().apply(mutate))
+
+        val response = sendSetup(session, body, signatureFor(session, body))
+
+        assertEquals(200, response.statusCode())
+        assertEquals(session.identifier, service.findLatestActiveSessionPayload()?.identifier)
+        val payload = service.removeSetupPayload(session.identifier)
+        assertNotNull(payload)
+        assertNull(payload?.debugEndpoint)
     }
 
     private fun assertRejectedSetup(

@@ -78,25 +78,13 @@ internal data class BlenderDebugEndpoint(val port: Int, val protocol: BlenderDeb
  * @property scriptsFolder Blender's scripts folder, used when resolving add-on locations.
  * @property pathMappings Mappings between project source folders and the paths Blender loads them from, used for debugger path translation.
  * @property debugEndpoint Debugger connection details, or `null` when the session was launched without a debugger.
- * @property debugProtocol Legacy debugger protocol field, kept only until all readers move to [debugEndpoint].
- * @property debugpyPort Legacy debugger port field, kept only until all readers move to [debugEndpoint].
  */
 internal data class BlenderSetupPayload(
     val identifier: String,
     val blenderPort: Int,
     val scriptsFolder: String,
     val pathMappings: List<BlenderPathMapping>,
-
-    @Deprecated("Please use debugEndpoint for all new code.", ReplaceWith("debugEndpoint?.port"))
-    @get:ApiStatus.ScheduledForRemoval
-    val debugpyPort: Int?,
-    @Deprecated("Please use debugEndpoint for all new code.", ReplaceWith("debugEndpoint?.protocol"))
-    @get:ApiStatus.ScheduledForRemoval
-    val debugProtocol: BlenderDebugProtocol?,
-
-    // TODO(V1): Temporary run-mode-hot-reload Phase 1 migration shim. Remove this default together with debugpyPort and debugProtocol
-    //  once every reader and the constructor call in registerSetupPayload use debugEndpoint directly.
-    val debugEndpoint: BlenderDebugEndpoint? = if (debugpyPort != null && debugProtocol != null) BlenderDebugEndpoint(debugpyPort, debugProtocol) else null,
+    val debugEndpoint: BlenderDebugEndpoint?,
 )
 
 @Service(Service.Level.PROJECT)
@@ -359,20 +347,17 @@ internal class BlenderEditorServerService(project: Project) : Disposable {
 
     private fun registerSetupPayload(payloadNode: JsonNode, identifier: String) {
         val blenderPort = payloadNode.path("blenderPort").readPort()
-        val debugpyPort = payloadNode.path("debugpyPort").readPort()
         val scriptsFolderNode = payloadNode.path("scriptsFolder")
         val scriptsFolder = scriptsFolderNode.asText("")
         val pathMappingsNode = payloadNode.path("pathMappings").takeIf { !it.isMissingNode } ?: payloadNode.path("addonPathMappings")
         val pathMappings = parsePathMappings(pathMappingsNode)
-        val debugProtocol = parseDebugProtocol(payloadNode.path("debugProtocol").asText(""))
+        val debugEndpoint = parseDebugEndpoint(payloadNode)
 
         if (
             blenderPort !in VALID_PORT_RANGE ||
-                debugpyPort !in VALID_PORT_RANGE ||
                 !scriptsFolderNode.isTextual ||
                 scriptsFolder.isBlank() ||
-                pathMappings == null ||
-                debugProtocol == null
+                pathMappings == null
         ) {
             throw RuntimePayloadException(400, ErrorTypes.RUNTIME_PAYLOAD_INVALID_SCHEMA.toString())
         }
@@ -386,10 +371,9 @@ internal class BlenderEditorServerService(project: Project) : Disposable {
                 BlenderSetupPayload(
                         identifier = identifier,
                         blenderPort = blenderPort,
-                        debugpyPort = debugpyPort,
                         scriptsFolder = scriptsFolder,
                         pathMappings = pathMappings,
-                        debugProtocol = debugProtocol,
+                        debugEndpoint = debugEndpoint,
                     )
                     .also { payload ->
                         setupPayloadsByIdentifier[identifier] = payload
@@ -476,6 +460,29 @@ internal class BlenderEditorServerService(project: Project) : Disposable {
             BlenderPathMapping(src = src, load = load)
         }
     }
+
+    /**
+     * Reads the optional debugger fields of a `setup` message.
+     *
+     * Returns `null` when both `debugpyPort` and `debugProtocol` are absent or JSON `null`, meaning the session was launched without a
+     * debugger. Throws [RuntimePayloadException] when only one is present, the port is out of range, or the protocol is unsupported.
+     */
+    private fun parseDebugEndpoint(payloadNode: JsonNode): BlenderDebugEndpoint? {
+        val portNode = payloadNode.path("debugpyPort")
+        val protocolNode = payloadNode.path("debugProtocol")
+        if (portNode.isAbsent() && protocolNode.isAbsent()) {
+            return null
+        }
+
+        val port = portNode.readPort()
+        val protocol = protocolNode.takeIf(JsonNode::isTextual)?.let { parseDebugProtocol(it.asText()) }
+        if (port !in VALID_PORT_RANGE || protocol == null) {
+            throw RuntimePayloadException(400, ErrorTypes.RUNTIME_PAYLOAD_INVALID_SCHEMA.toString())
+        }
+        return BlenderDebugEndpoint(port, protocol)
+    }
+
+    private fun JsonNode.isAbsent(): Boolean = isMissingNode || isNull
 
     private fun parseDebugProtocol(rawProtocol: String): BlenderDebugProtocol? {
         return when (rawProtocol.trim().lowercase()) {
