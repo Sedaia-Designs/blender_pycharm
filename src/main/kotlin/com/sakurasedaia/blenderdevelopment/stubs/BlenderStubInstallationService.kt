@@ -218,10 +218,14 @@ class BlenderStubInstallationService(private val project: Project) {
         if (recordedInProjectMetadata) {
             when (val declared = packageInstaller.listDeclaredDevelopmentPackages(project, sdk)) {
                 is BlenderPackageListResult.Success ->
-                    declared.names.filter(::isStale).forEach { staleRequirement ->
-                        val result = packageInstaller.removeFromProjectMetadata(project, sdk, staleRequirement)
-                        if (result is BlenderPackageOperationResult.Failure) reportRemovalFailure(staleRequirement, result.message)
-                    }
+                    // One `uv remove` deletes every spelling of a name, so a second call for another spelling would fail.
+                    declared.names
+                        .filter(::isStale)
+                        .distinctBy { FakeBpyPackageNames.normalize(FakeBpyPackageNames.requirementName(it)) }
+                        .forEach { staleRequirement ->
+                            val result = packageInstaller.removeFromProjectMetadata(project, sdk, staleRequirement)
+                            if (result is BlenderPackageOperationResult.Failure) reportRemovalFailure(staleRequirement, result.message)
+                        }
                 is BlenderPackageListResult.Failure -> reportListFailure(requirement, declared.message)
             }
         }

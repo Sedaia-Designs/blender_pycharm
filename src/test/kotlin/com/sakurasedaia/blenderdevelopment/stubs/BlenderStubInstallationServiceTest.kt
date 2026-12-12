@@ -124,6 +124,20 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         )
     }
 
+    /** Verifies that differently spelled declarations of one stale package trigger a single metadata removal. */
+    fun testDuplicateDeclaredSpellingsAreRemovedOnce() = runBlocking<Unit> {
+        installer.recordsInProjectMetadata = true
+        installer.declared += listOf("fake-bpy-module-4-2>=20260730", "fake_bpy_module_4.2", "pytest")
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.INSTALLED, status)
+        assertEquals(
+            listOf("install:fake-bpy-module-4.5", "declared", "metadata-remove:fake-bpy-module-4-2>=20260730", "list"),
+            installer.operations,
+        )
+    }
+
     /** Verifies that a failed listing keeps the target installed without removing anything. */
     fun testListFailureKeepsTargetInstalled() = runBlocking {
         installer.failList = true
