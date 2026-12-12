@@ -127,6 +127,36 @@ class ExternalProcessBuilderTest : BasePlatformTestCase() {
         assertFalse(result.timedOut)
     }
 
+    fun testBuildCommandStringRedactsSeparatedSecretValue() {
+        val commandString =
+            ExternalProcessBuilder.buildCommandString(
+                "blender",
+                listOf("--command", "extension", "repo-add", "--access-token", "s3cr3t", "--url", "https://example.org", "my_repo"),
+            )
+
+        assertEquals(
+            "blender --command extension repo-add --access-token *** --url https://example.org my_repo",
+            commandString,
+        )
+        assertFalse(commandString.contains("s3cr3t"))
+    }
+
+    fun testBuildCommandStringRedactsInlineSecretValue() {
+        val commandString = ExternalProcessBuilder.buildCommandString("blender", listOf("--access-token=s3cr3t", "my_repo"))
+
+        assertEquals("blender --access-token=*** my_repo", commandString)
+    }
+
+    fun testBuildCommandStringKeepsTrailingSecretFlagWithoutValue() {
+        assertEquals("blender --access-token", ExternalProcessBuilder.buildCommandString("blender", listOf("--access-token")))
+    }
+
+    fun testBuildCommandStringLeavesNonSecretArgumentsUnchanged() {
+        val args = listOf("--background", "--python", "script.py", "--access-tokens=not-a-secret-flag")
+
+        assertEquals("blender ${args.joinToString(" ")}", ExternalProcessBuilder.buildCommandString("blender", args))
+    }
+
     private fun successfulCommand(): TestCommand {
         return if (isWindows()) {
             TestCommand("cmd.exe", listOf("/c", "exit", "0"))

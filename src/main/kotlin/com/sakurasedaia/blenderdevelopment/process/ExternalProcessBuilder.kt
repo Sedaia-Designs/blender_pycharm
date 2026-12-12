@@ -242,11 +242,6 @@ class ExternalProcessBuilder(val project: Project) {
         descendants.filter { it.isAlive }.forEach { it.destroyForcibly() }
     }
 
-    private fun buildCommandString(command: String, args: List<String>): String {
-        // TODO(V1): Redact secret-bearing arguments such as --access-token before writing command diagnostics.
-        return listOf(command).plus(args).joinToString(" ")
-    }
-
     private fun prepareCommandForLaunch(
         command: String,
         argumentList: MutableList<String>,
@@ -268,5 +263,33 @@ class ExternalProcessBuilder(val project: Project) {
     companion object {
         private const val PROCESS_WAIT_INTERVAL_MS = 200L
         private const val PROCESS_DESTROY_GRACE_PERIOD_MS = 2_000L
+        private const val REDACTED_VALUE = "***"
+
+        /** Flags whose value is a credential and must never reach diagnostics such as `idea.log`. */
+        private val SECRET_FLAGS = setOf("--access-token")
+
+        /**
+         * Joins [command] and [args] into a single diagnostic string, masking the value of every flag in [SECRET_FLAGS].
+         *
+         * Both the separated form (`--access-token VALUE`) and the inline form (`--access-token=VALUE`) are redacted.
+         *
+         * @param command executable path or command name.
+         * @param args command arguments.
+         * @return a space-separated command line that is safe to log.
+         */
+        internal fun buildCommandString(command: String, args: List<String>): String {
+            val redactedArgs = args.toMutableList()
+            for ((index, argument) in redactedArgs.withIndex()) {
+                val flag = argument.substringBefore('=')
+                if (flag !in SECRET_FLAGS) continue
+
+                if (argument.contains('=')) {
+                    redactedArgs[index] = "$flag=$REDACTED_VALUE"
+                } else if (index + 1 < redactedArgs.size) {
+                    redactedArgs[index + 1] = REDACTED_VALUE
+                }
+            }
+            return listOf(command).plus(redactedArgs).joinToString(" ")
+        }
     }
 }
