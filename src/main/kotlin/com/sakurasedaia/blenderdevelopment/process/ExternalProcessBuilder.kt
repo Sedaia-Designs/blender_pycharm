@@ -24,10 +24,13 @@ import com.intellij.util.concurrency.AppExecutorUtil
 import com.sakurasedaia.blenderdevelopment.lib.ErrorTypes
 import com.sakurasedaia.blenderdevelopment.logging.PluginLogger
 import com.sakurasedaia.blenderdevelopment.util.SystemInfo
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class ExternalProcessBuilder(val project: Project) {
     private val logger = PluginLogger.getInstance(project)
@@ -82,9 +85,11 @@ class ExternalProcessBuilder(val project: Project) {
         val result: ProcessExecutionResult =
             try {
                 val process = ProcessBuilder(processedCommand, *argumentList.toTypedArray()).redirectErrorStream(true).start()
+                // Bytes land in a shared buffer as they arrive so partial output survives an abandoned read.
+                val outputBuffer = ByteArrayOutputStream()
                 val outputFuture =
-                    AppExecutorUtil.getAppExecutorService().submit<String> {
-                        process.inputStream.bufferedReader().use { it.readText() }
+                    AppExecutorUtil.getAppExecutorService().submit {
+                        process.inputStream.use { it.copyTo(outputBuffer) }
                     }
 
                 try {
@@ -94,9 +99,7 @@ class ExternalProcessBuilder(val project: Project) {
                         killProcess(process)
                     }
 
-                    // TODO(V1): Bound or cancel output collection after termination so inherited stdout cannot block this worker
-                    // indefinitely.
-                    val output = outputFuture.get()
+                    val output = awaitOutput(process, outputFuture, outputBuffer, command, argumentList)
                     val exitCode = runCatching { process.exitValue() }.getOrNull()
 
                     logger.debug("Process `${buildCommandString(command, argumentList)}` finished with exit code $exitCode")
@@ -230,6 +233,38 @@ class ExternalProcessBuilder(val project: Project) {
         }
     }
 
+    /**
+     * Waits a bounded time for the output reader to reach end-of-stream after [process] has terminated.
+     *
+     * A grandchild that inherited the output pipe (for example, an app started through macOS `open`) keeps it open after [process] exits,
+     * so an unbounded wait could block the calling worker forever. On timeout the stream is closed, the reader is cancelled, and whatever
+     * was captured so far is returned.
+     *
+     * Limitation: this frees the calling thread, not the reader. Closing the stream does not reliably wake a thread already blocked in a
+     * native `read()` (notably on macOS and Linux), and cancellation only interrupts, which blocking stream I/O ignores. The reader therefore
+     * stays parked on an `AppExecutorUtil` pool thread until every holder of the pipe's write end exits, then ends on end-of-stream or a
+     * closed-stream error. Because that pool grows on demand, this idles one thread per abandoned read rather than starving other work.
+     * Removing it entirely would need non-blocking reads.
+     *
+     * @throws ExecutionException if the reader failed before the grace period elapsed.
+     */
+    private fun awaitOutput(
+        process: Process,
+        outputFuture: Future<*>,
+        outputBuffer: ByteArrayOutputStream,
+        command: String,
+        argumentList: List<String>,
+    ): String {
+        try {
+            outputFuture.get(OUTPUT_DRAIN_GRACE_PERIOD_MS, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            logger.warn(ErrorTypes.PROCESS_OUTPUT_DRAIN_TIMED_OUT.format(buildCommandString(command, argumentList)))
+            runCatching { process.inputStream.close() }
+            outputFuture.cancel(true)
+        }
+        return outputBuffer.toString(Charsets.UTF_8)
+    }
+
     private fun killProcess(process: Process) {
         val descendants = process.descendants().use { stream -> stream.toList().asReversed() }
 
@@ -263,6 +298,7 @@ class ExternalProcessBuilder(val project: Project) {
     companion object {
         private const val PROCESS_WAIT_INTERVAL_MS = 200L
         private const val PROCESS_DESTROY_GRACE_PERIOD_MS = 2_000L
+        private const val OUTPUT_DRAIN_GRACE_PERIOD_MS = 2_000L
         private const val REDACTED_VALUE = "***"
 
         /** Flags whose value is a credential and must never reach diagnostics such as `idea.log`. */

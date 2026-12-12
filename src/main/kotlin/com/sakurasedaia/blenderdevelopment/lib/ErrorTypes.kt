@@ -49,6 +49,10 @@ enum class ErrorTypes(private val message: String, private val exceptionFactory:
     // Process Execution Failures [BL-100]
     PROCESS_EXECUTION_FAILED("[BL-100]: Failed to execute `{0}`", ::IOException),
     PROCESS_EXECUTION_INTERRUPTED("[BL-101]: Interrupted while executing `{0}`", ::InterruptedException),
+    PROCESS_OUTPUT_DRAIN_TIMED_OUT(
+        "[BL-102]: Output of `{0}` was still open after the process ended; returning partial output. " +
+            "A child process may have inherited its output stream.",
+    ),
 
     // Blender Runtime Failures [BL-200]
     RUNTIME_PAYLOAD_HANDLING_FAILED("[BL-200]: Failed to handle Blender runtime payload.", ::IllegalStateException),

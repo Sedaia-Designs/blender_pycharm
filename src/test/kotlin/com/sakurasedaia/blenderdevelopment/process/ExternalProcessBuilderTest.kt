@@ -18,6 +18,8 @@
 package com.sakurasedaia.blenderdevelopment.process
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Duration
 
 class ExternalProcessBuilderTest : BasePlatformTestCase() {
@@ -127,6 +129,42 @@ class ExternalProcessBuilderTest : BasePlatformTestCase() {
         assertFalse(result.timedOut)
     }
 
+    fun testLaunchAndCaptureOutputReturnsPartialOutputWhenGrandchildHoldsOutputOpen() {
+        val helperDirectory = Files.createTempDirectory("inherited-output-helper")
+        val helperSource = helperDirectory.resolve("InheritedOutputHelper.java")
+        Files.writeString(helperSource, INHERITED_OUTPUT_HELPER_SOURCE)
+        var grandchildPid: Long? = null
+
+        try {
+            val startedAtNanos = System.nanoTime()
+            val result =
+                ExternalProcessBuilder(project)
+                    .launchAndCaptureOutput(
+                        command = javaExecutable().toString(),
+                        args = listOf(helperSource.toString(), "parent", helperSource.toString()),
+                        timeout = Duration.ofSeconds(30),
+                    )
+            val elapsed = Duration.ofNanos(System.nanoTime() - startedAtNanos)
+            grandchildPid = GRANDCHILD_PID_PATTERN.find(result.output)?.groupValues?.get(1)?.toLong()
+
+            assertNotNull("Helper should report its grandchild before exiting: ${result.output}", grandchildPid)
+            assertTrue(
+                "Grandchild must still hold the pipe when output collection gives up",
+                ProcessHandle.of(grandchildPid!!).map { it.isAlive }.orElse(false),
+            )
+            assertTrue("Output collection should be bounded, took $elapsed", elapsed < Duration.ofSeconds(25))
+            assertTrue(result.output.contains("parent-output"))
+            assertEquals(0, result.exitCode)
+            assertFalse(result.timedOut)
+            assertFalse(result.cancelled)
+            assertNull(result.failure)
+        } finally {
+            grandchildPid?.let { pid -> ProcessHandle.of(pid).ifPresent { it.destroyForcibly() } }
+            Files.deleteIfExists(helperSource)
+            Files.deleteIfExists(helperDirectory)
+        }
+    }
+
     fun testBuildCommandStringRedactsSeparatedSecretValue() {
         val commandString =
             ExternalProcessBuilder.buildCommandString(
@@ -173,10 +211,46 @@ class ExternalProcessBuilderTest : BasePlatformTestCase() {
         }
     }
 
+    private fun javaExecutable(): Path {
+        val binary = if (isWindows()) "java.exe" else "java"
+        return Path.of(System.getProperty("java.home"), "bin", binary)
+    }
+
     private fun isWindows(): Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 
     private data class TestCommand(
         val executable: String,
         val arguments: List<String>,
     )
+
+    private companion object {
+        val GRANDCHILD_PID_PATTERN = Regex("""grandchild-pid=(\d+)""")
+
+        /**
+         * Single-file Java program run as `java InheritedOutputHelper.java parent <source path>`. The parent prints a marker, starts the same
+         * source in `grandchild` mode with stdout inherited, reports the grandchild PID, and exits immediately. The grandchild sleeps, keeping
+         * the inherited output pipe open after the parent has ended.
+         */
+        val INHERITED_OUTPUT_HELPER_SOURCE =
+            """
+            import java.nio.file.Path;
+
+            public class InheritedOutputHelper {
+                public static void main(String[] args) throws Exception {
+                    if (args[0].equals("grandchild")) {
+                        Thread.sleep(60_000);
+                        return;
+                    }
+                    System.out.println("parent-output");
+                    String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+                    Process grandchild = new ProcessBuilder(java, args[1], "grandchild")
+                        .redirectOutput(ProcessBuilder.Redirect.INHERIT)
+                        .redirectError(ProcessBuilder.Redirect.INHERIT)
+                        .start();
+                    System.out.println("grandchild-pid=" + grandchild.pid());
+                    System.out.flush();
+                }
+            }
+            """.trimIndent()
+    }
 }
