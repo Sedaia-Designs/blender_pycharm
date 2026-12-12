@@ -34,6 +34,30 @@ class BlenderCommandRunConfigurationTest : BasePlatformTestCase() {
         assertEquals("BlenderExtensionBuildConfigurationFactory", factories[2].id)
     }
 
+    fun testFactoryPropertiesAreTheRegisteredFactoryInstances() {
+        val type = BlenderConfigurationType()
+        val factories = type.configurationFactories
+
+        assertSame(type.launchFactory, factories[0])
+        assertSame(type.commandFactory, factories[1])
+        assertSame(type.buildFactory, factories[2])
+    }
+
+    fun testFactoriesBelongToTheirConfigurationType() {
+        val type = BlenderConfigurationType()
+
+        assertSame(type, type.launchFactory.type)
+        assertSame(type, type.commandFactory.type)
+        assertSame(type, type.buildFactory.type)
+    }
+
+    fun testBlenderConfigurationTypeLookupReturnsTheRegisteredInstance() {
+        val registeredType = blenderConfigurationType()
+
+        assertSame(registeredType, blenderConfigurationType())
+        assertSame(registeredType.launchFactory, registeredType.configurationFactories[0])
+    }
+
     fun testCommandArgumentsPersistWithTheRunConfiguration() {
         val configuration = createConfiguration()
         configuration.commandArguments = "extension build --source-dir src"
@@ -119,7 +143,7 @@ class BlenderCommandRunConfigurationTest : BasePlatformTestCase() {
     }
 
     private fun createConfiguration(): BlenderCommandRunConfiguration {
-        val factory = BlenderConfigurationType().configurationFactories[1]
+        val factory = BlenderConfigurationType().commandFactory
         return factory.createTemplateConfiguration(project) as BlenderCommandRunConfiguration
     }
 

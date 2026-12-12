@@ -19,6 +19,7 @@ package com.sakurasedaia.blenderdevelopment.run
 
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.ConfigurationTypeBase
+import com.intellij.execution.configurations.ConfigurationTypeUtil
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.openapi.components.BaseState
 import com.intellij.openapi.project.Project
@@ -34,12 +35,30 @@ internal class BlenderConfigurationType :
         MessageBundle.message("run.configuration.blender.type.description"),
         IconBundle.BlenderColor,
     ) {
+    /** Factory for configurations that launch Blender with the project's extension or add-on loaded. */
+    val launchFactory: ConfigurationFactory = BlenderLaunchConfigurationFactory(this)
+
+    /** Factory for configurations that package the project with Blender's `extension build` command. */
+    val buildFactory: ConfigurationFactory = BlenderExtensionBuildConfigurationFactory(this)
+
+    /** Factory for configurations that run an arbitrary Blender command-line invocation. */
+    val commandFactory: ConfigurationFactory = BlenderCommandConfigurationFactory(this)
+
     init {
-        addFactory(BlenderLaunchConfigurationFactory(this))
-        addFactory(BlenderCommandConfigurationFactory(this))
-        addFactory(BlenderExtensionBuildConfigurationFactory(this))
+        // Registration order is the order shown in the "Add New Configuration" submenu.
+        addFactory(launchFactory)
+        addFactory(commandFactory)
+        addFactory(buildFactory)
     }
 }
+
+/**
+ * Returns the IDE-registered [BlenderConfigurationType] instance.
+ *
+ * Use this instead of constructing the type so new configurations belong to the registered type and its factories.
+ */
+internal fun blenderConfigurationType(): BlenderConfigurationType =
+    ConfigurationTypeUtil.findConfigurationType(BlenderConfigurationType::class.java)
 
 private class BlenderExtensionBuildConfigurationFactory(type: BlenderConfigurationType) : ConfigurationFactory(type) {
     override fun getId(): String = "BlenderExtensionBuildConfigurationFactory"

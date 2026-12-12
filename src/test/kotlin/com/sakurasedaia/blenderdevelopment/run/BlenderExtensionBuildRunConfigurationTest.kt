@@ -215,7 +215,7 @@ class BlenderExtensionBuildRunConfigurationTest : BasePlatformTestCase() {
     }
 
     private fun createConfiguration(): BlenderExtensionBuildRunConfiguration {
-        val factory = BlenderConfigurationType().configurationFactories[2]
+        val factory = BlenderConfigurationType().buildFactory
         return factory.createTemplateConfiguration(project) as BlenderExtensionBuildRunConfiguration
     }
 

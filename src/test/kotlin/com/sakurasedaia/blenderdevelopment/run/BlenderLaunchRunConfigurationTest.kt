@@ -155,7 +155,7 @@ class BlenderLaunchRunConfigurationTest : BasePlatformTestCase() {
     }
 
     private fun createConfiguration(): BlenderLaunchRunConfiguration {
-        val factory = BlenderConfigurationType().configurationFactories[0]
+        val factory = BlenderConfigurationType().launchFactory
         return factory.createTemplateConfiguration(project) as BlenderLaunchRunConfiguration
     }
 }
