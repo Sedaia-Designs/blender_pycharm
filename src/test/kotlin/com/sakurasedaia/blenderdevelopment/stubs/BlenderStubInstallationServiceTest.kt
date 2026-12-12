@@ -14,9 +14,16 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.jetbrains.python.sdk.PythonSdkType
 import com.sakurasedaia.blenderdevelopment.state.ProjectConfig
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
 import kotlinx.coroutines.runBlocking
 
 /** Tests ordered linting-stub replacement through an isolated package installer. */
@@ -34,6 +41,39 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         config.loadState(ProjectConfig.ProjectState())
         installer = FakePackageInstaller()
         service = BlenderStubInstallationService(project).withPackageInstaller(installer)
+    }
+
+    /** Removes the `pyproject.toml` a test may have written, because light test projects are reused. */
+    override fun tearDown() {
+        try {
+            pyprojectPath().deleteIfExists()
+        } catch (exception: Throwable) {
+            addSuppressedException(exception)
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    /** Verifies that the plugin rewrites `pyproject.toml` itself when the package tool did not record the requirement. */
+    fun testUnrecordedInstallUpdatesPyproject() = runBlocking<Unit> {
+        writePyproject("[dependency-groups]\ndev = [\"fake-bpy-module-4.2\", \"pytest\"]\n")
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.INSTALLED, status)
+        assertEquals("[dependency-groups]\ndev = [\"fake-bpy-module-4.5\", \"pytest\"]\n", pyprojectPath().readText())
+    }
+
+    /** Verifies that `pyproject.toml` is left to uv when `uv add` already recorded the requirement. */
+    fun testUvRecordedInstallLeavesPyprojectUntouched() = runBlocking<Unit> {
+        installer.recordsInProjectMetadata = true
+        val original = "[dependency-groups]\ndev = [\n    \"fake-bpy-module-4-5>=20260730\",\n]\n"
+        writePyproject(original)
+
+        val status = service.replaceForChangedVersion(module, testSdk(), "4.5")
+
+        assertEquals(BlenderStubOperationStatus.INSTALLED, status)
+        assertEquals(original, pyprojectPath().readText())
     }
 
     /** Verifies install-first replacement: install, list, remove the stale package, then repair the target. */
@@ -216,6 +256,21 @@ class BlenderStubInstallationServiceTest : BasePlatformTestCase() {
         assertEquals(BlenderStubOperationStatus.INSTALLED, status)
         assertEquals(listOf("install:fake-bpy-module-4.2", "list"), installer.operations)
         assertEquals("fake-bpy-module-4.2", config.getInstalledStubRequirement())
+    }
+
+    private fun pyprojectPath(): Path = Path.of(project.basePath!!).resolve("pyproject.toml")
+
+    /**
+     * Writes `pyproject.toml` to disk and reloads it into the VFS, which the dependency updater reads from. The explicit refresh drops
+     * content the VFS cached from an earlier test in the same reused light project.
+     */
+    private fun writePyproject(content: String) {
+        val file = pyprojectPath()
+        file.parent.createDirectories()
+        file.writeText(content)
+        val virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(file)
+        assertNotNull(virtualFile)
+        VfsUtil.markDirtyAndRefresh(false, false, false, virtualFile)
     }
 
     /** Creates a lightweight Python SDK for installer-boundary tests. */
