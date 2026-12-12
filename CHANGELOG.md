@@ -10,10 +10,6 @@
   create the file and automatically keeps it synchronized while machine-specific paths and environment values remain local.
 - Added a **Blend File to Open** control to Project Blender Manager. Launch Blender configurations persist and validate the
   selected `.blend` file, pass it to Blender at startup, and reject conflicting free-form launch arguments.
-- Added a Docker-based local GitLab CI harness, validation scripts, and IntelliJ run configurations for running CI checks,
-  release preparation, Marketplace checks, and code formatting locally.
-- Added GitHub issue templates for bug reports, documentation issues, and feature requests as the first step of the repository
-  migration from GitLab. CI/CD remains on GitLab.
 - Added full code insight for large Blender API stub files. `.pyi` files up to 11,000 KB are now parsed, so completion and
   Quick Documentation work on `bpy.types` without editing `idea.properties` or restarting the IDE.
 - Added Blender API stub installation for uv-created virtual environments, which do not include pip. uv projects record the
@@ -29,15 +25,10 @@
   Homebrew on macOS and Linux.
 - Changing the target Blender version now installs the new stubs first and then removes every other `fake-bpy-module`
   package, including ones the plugin did not install, while keeping unrelated packages.
-- Prepared stable releases for the default JetBrains Marketplace channel while keeping preview releases on `dev`.
-- Aligned the root Python project version with the plugin version, using Python's normalized prerelease spelling.
 
 ### Fixed
 
 - Fixed external-process cancellation so descendant processes are terminated before the parent is forcibly stopped.
-- Fixed Marketplace signing configuration to use CI-provided credentials when available and fall back to local certificate
-  files otherwise.
-- Excluded generated release artifacts from version control and local CI build contexts.
 - Fixed stub installation failing in virtual environments without pip, such as those created by uv.
 - Fixed a failed stub replacement leaving the project without stubs. The previous package now stays until the new one is
   installed, and files shared between stub versions are restored after older packages are removed.
@@ -54,28 +45,13 @@ Beta 3 completes the V1 runtime-authentication gate and strengthens release read
 compatibility, and contributor validation. Runtime commands, setup messages, and early failure reports now share an
 authenticated protocol with bounded, validated request handling.
 
-Managed installations now honor post-install archive cleanup, Plugin Verifier covers both declared PyCharm targets, and the
-project's Python requirement matches Blender 4.2's bundled runtime. Repeatable Kotlin formatting and expanded release
-validation make the remaining V1 risks explicit and reproducible.
+Managed installations now honor post-install archive cleanup, and the plugin is verified against both supported PyCharm
+versions.
 
 ### Added
 
 - Added persisted ownership metadata that distinguishes user-managed Blender installations from installations managed by the
   plugin, while treating installations saved by earlier versions as user-managed.
-- Added Plugin Verifier coverage for the declared PyCharm 2026.1 and 2026.2 targets.
-- Added a V1 release-readiness audit covering release blockers, security risks, stability issues, and validation results.
-- Added repeatable Kotlin and Gradle Kotlin formatting through Spotless and ktfmt, with a two-space block indent, 140-column
-  limit, and `spotlessCheck` validation task.
-
-### Changed
-
-- Standardized plugin diagnostics around typed error factories while keeping developer logging separate from user-facing
-  notifications.
-- Moved Ruff configuration to [.ruff.toml](.ruff.toml) with explicit Python-version, formatting, linting, and vendored-file
-  exclusions.
-- Restricted generated Marketplace change notes to the current release section.
-- Standardized [MessageBundle.properties](src/main/resources/messages/MessageBundle.properties) keys across notifications, run
-  configurations, and UI labels.
 
 ### Fixed
 
@@ -83,11 +59,8 @@ validation make the remaining V1 risks explicit and reproducible.
   enabled while preserving archives after failed installations or when cleanup is disabled.
 - Fixed generated starter Python scripts so both minimal and example-code projects contain a correctly indented registration
   call.
-- Fixed plugin compatibility metadata to depend on the bundled `PythonCore` plugin directly, allowing Plugin Verifier to
-  resolve the Python APIs used by the plugin on every declared target.
-- Isolated JVM platform tests from unrelated bundled IDE plugins, eliminating environment-dependent fixture shutdown failures.
-- Replaced deprecated IntelliJ renderer and Kotlin JVM-default compatibility paths used by the plugin.
-- Aligned the root Python requirement with Blender 4.2's bundled Python baseline by lowering it from 3.14 to 3.11.7.
+- Fixed plugin compatibility metadata to depend on the bundled `PythonCore` plugin directly, so the plugin resolves the Python
+  APIs it uses on every supported PyCharm version.
 
 ### Security
 
@@ -121,16 +94,11 @@ system diagnostics.
 
 ### Changed
 
-- Synchronized Marketplace change notes directly from the full changelog instead of publishing only a link to it.
 - Consolidated Blender discovery and version management into a single **Blender Versions** settings section.
-- Refactored global Blender settings into focused UI, coordination, and operation components with explicit lifecycle ownership.
 - Reorganized the Visual Flow of the Blender settings.
 - Moved managed-installation actions beside the version table as accessible icon-only buttons.
 - Updated Blender API stub package installation and removal to invoke `pip` through the selected Python interpreter.
-- Updated debugger attachment and tool-window lifecycle handling to avoid removed or internal PyCharm APIs.
-- Standardized plugin diagnostics around stable error codes for process execution, Blender runtime communication, installation
-  scanning, configuration, project generation, notifications, and API stub management.
-- Embedded generated plugin-version metadata for runtime resource extraction.
+- Updated debugger attachment and the tool window to stay compatible with PyCharm 2026.1.
 - Improved the Pyproject.toml file template to be more accurate to Blender's style guide.
 - Changed macOS DMG extraction by mounting images through `diskutil`, copying only `Blender.app`, parsing the attached disk
   identifier, and ejecting the image during cleanup.
@@ -158,32 +126,6 @@ The 1.0.0-beta.1 release begins the final stabilization phase toward 1.0. The co
 the remaining work focuses on Python-version updates, Blender API stub integration, Run and Debug behavior, release
 hardening, and code-quality review.
 
-### Added
-
-- Added a combined release workflow for building, validating, tagging, and publishing pre-releases to GitLab and the
-  JetBrains Marketplace `dev` channel.
-- Added destination-specific release options for repository-only and Marketplace-only publication or recovery.
-- Added explicit publication confirmation, clean-worktree validation, local tag verification, and optional branch and tag
-  pushing to the combined release workflow.
-- Added JetBrains Marketplace signing and publishing configuration using protected certificate files and an environment
-  token.
-
-### Changed
-
-- Updated the IntelliJ Platform Gradle settings plugin from 2.16.0 to 2.18.1.
-- Reworked Marketplace change notes to reference the full changelog instead of duplicating a release-specific summary in
-  the build configuration.
-- Extended release publication and validation to support ordinal SemVer `alpha`, `beta`, and `rc` versions while retaining
-  compatibility with legacy snapshot version mapping.
-
-### Fixed
-
-- None.
-
-### Removed
-
-- None.
-
 ### Known Issues
 
 - Managed Blender installations do not yet support in-place version updates.
@@ -196,9 +138,8 @@ The 0.10.0 snapshot does not add many new features. With the plugin's core featu
 release instead focuses on refining the underlying configuration systems, improving state consistency, and polishing the
 overall user experience.
 
-Application- and project-level configuration now expose immutable observable snapshots, giving the Project Blender Manager
-a more reliable source of state and ensuring persisted Blender installations are available when a project starts. Blender
-installation discovery and caching were strengthened so detected names, versions, and paths survive IDE restarts, while
+The Project Blender Manager now stays in step with saved configuration, and persisted Blender installations are available
+when a project starts. Blender installation discovery and caching were strengthened so detected names, versions, and paths survive IDE restarts, while
 relative executable paths are resolved consistently against the project directory.
 
 The Project Blender Manager was also reorganized to make its most important controls easier to find and understand. Blender
@@ -207,22 +148,10 @@ version and repository controls were removed. Alongside these structural changes
 and other state synchronization problems that could previously cause stack overflows or leave the UI out of step with saved
 configuration.
 
-### Added
-
-- Added installation-location metadata to Blender compatibility entries, keyed by whether Blender was installed by the user
-  or managed by PyCharm.
-- Added read-only observable snapshots for application- and project-level configuration.
-
 ### Changed
 
 - Compacted the Blender installation selector into a full-width combo box with a right-aligned, icon-only refresh action.
 - Consolidated the add-on name, source folder, and launch controls under `Run and Debug`.
-- Reworked Project Blender Manager around immutable configuration-driven UI state with tool-window-scoped observation.
-- Exposed Blender and Python version component lists directly on `BlenderVersion` as `blVersionList` and `pyVersionList`.
-
-### Deprecated
-
-- Deprecated `BlenderVersions.mergeDiscoveredVersions` pending replacement by UI-specific version handling.
 
 ### Fixed
 
@@ -273,10 +202,6 @@ versions to be refreshed, installed, and removed directly from the plugin settin
 - Fixed Blender download URL generation and validation for the current host operating system and architecture.
 - Fixed the plugin settings page so its content scrolls vertically when the available height is limited.
 
-### Removed
-
-- None.
-
 ### Known Issues
 
 - This remains a pre-release and is not production-hardened.
@@ -288,57 +213,34 @@ versions to be refreshed, installed, and removed directly from the plugin settin
 This patch release makes repository-synced Blender extension launches reliably switch from stale source or symlink module
 names to the extension ID declared in `blender_manifest.toml`.
 
-### Added
-
-- Added regression coverage for persisted extension module names during repository-sync launches.
-
-### Changed
-
-- None.
-
 ### Fixed
 
 - Fixed Run and Debug repository-sync launches by disabling stale extension module names before enabling the manifest ID.
-
-### Removed
-
-- None.
 
 ### Known Issues
 
 - This remains a pre-release and is not production-hardened.
 - Live Blender integration is not covered by the automated JVM and Python test suites.
 
-
 ## [0.8.0-Snapshot] - 2026-07-20
 
-This pre-release builds on `v0.7.0-Snapshot` with structured Blender extension metadata handling, expanded runtime
-diagnostics, a simplified runtime source layout, and a repeatable hosted release workflow.
+This pre-release builds on `v0.7.0-Snapshot` with more reliable extension reloads based on `blender_manifest.toml` and
+expanded runtime diagnostics.
 
 ### Added
 
-- Added a typed TOML reader for Blender extension manifests, including focused parsing and validation tests.
-- Added Blender-side runtime communication and repository-sync logging with Python regression coverage.
-- Added an idempotent snapshot release script that validates the tag and changelog, builds the plugin,
-  publishes the pre-release, uploads the distribution ZIP, and verifies its SHA-256 hash.
-- Added repository issue templates and a shared Gradle run configuration for building the plugin distribution.
-- Added project documentation for snapshot publishing and updated runtime workflow and troubleshooting guidance.
+- Added Blender-side logging for runtime communication and repository sync.
+- Added runtime workflow and troubleshooting documentation.
 
 ### Changed
 
-- Flattened the bundled Blender runtime sources into `src/main/python` and updated packaging and attribution paths.
-- Reworked extension reloads to read manifest metadata through the structured manifest model.
 - Expanded runtime command diagnostics around requests, responses, reloads, script execution, and Blender shutdown.
 
 ### Fixed
 
 - Fixed extension reloads so the manifest extension ID is used instead of the source directory name.
-- Fixed runtime repository-sync launch behavior and covered generated launch scripts with Python tests.
+- Fixed runtime repository-sync launch behavior.
 - Fixed plugin packaging so transitive Kotlin standard-library jars cannot shadow the IntelliJ Platform runtime.
-
-### Removed
-
-- Removed the superseded nested `src/main/blender-runtime/include/blender_pycharm` source layout.
 
 ### Known Issues
 
@@ -347,9 +249,7 @@ diagnostics, a simplified runtime source layout, and a repeatable hosted release
 
 ## [0.7.0-Snapshot] - 2026-07-19
 
-This pre-release is a substantial PyCharm-focused rewrite. The best-effort comparison baseline is
-`v0.6.0-Snapshot`; because the current `main` history was rebuilt independently, this summary was derived from
-the current branch history and a direct tree comparison rather than a shared-ancestor commit range.
+This pre-release is a substantial PyCharm-focused rewrite of the plugin, compared against `v0.6.0-Snapshot`.
 
 ### Added
 
@@ -369,26 +269,15 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - Added Debug reload-on-save support and project/add-on path mapping.
 - Added version-matched `fake-bpy-module` dependency resolution and project dependency updates for Blender 4.2,
   4.5, and 5.2 targets.
-- Added project and application services for configuration persistence, runtime sessions, external processes,
-  logging, notifications, installation scanning, and stub installation.
-- Added focused tests for project configuration, plugin configuration, Blender versions, process handling,
-  runtime cleanup, project generation, project settings, and Blender API stub workflows.
-- Added project-facing HTML documentation, contributor guidance, runtime attribution, and source-level notices.
+- Added project documentation and Blender runtime attribution notices.
 
 ### Changed
 
 - Retargeted the plugin to PyCharm 2026.1 or newer, Java 21, and Kotlin/JVM 21.
-- Reorganized production code under the `com.sakurasedaia.blenderdevelopment` package and separated core,
-  process, run, state, stubs, UI, utility, and wizard responsibilities.
 - Replaced the legacy project wizard and interpreter automation with PyCharm platform APIs and native Python
   environment controls.
-- Replaced direct process helpers with `ExternalProcessBuilder` and consistent `ProcessHandler` lifecycle
-  propagation.
-- Reworked runtime bootstrap packaging so Blender-side Python files are archived into the plugin and extracted
-  using a plugin-version and archive-hash fingerprint.
-- Consolidated user-visible strings into `MessageBundle.properties` and refreshed icons for light and dark themes.
+- Refreshed icons for light and dark themes.
 - Updated the selectable Blender/Python registry and added an explicit latest-stub mapping for Blender 5.2.
-- Updated repository guidelines, build metadata, README content, licensing, and Blender runtime attribution.
 
 ### Fixed
 
@@ -396,20 +285,16 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - Fixed runtime bootstrap cleanup, session expiration, termination propagation, and missing-dependency reporting.
 - Fixed project wizard layout, Python module-name validation, source-root assignment, and generated project
   metadata handling.
-- Fixed notification title resolution and removed redundant message bundle entries.
+- Fixed notification title resolution.
 - Fixed generated main-script indentation so the default example project is syntactically structured correctly.
-- Fixed runtime archive packaging so Python cache files are excluded.
 
 ### Removed
 
 - Removed the legacy automated Blender download, installation, update, and sandbox workflows; installation
   management is discovery-only in this snapshot.
 - Removed the legacy automated Python/uv setup path in favor of native PyCharm environment selection.
-- Removed the previous `com.sakurasedaia.blenderextensions` implementation after migrating the supported workflow
-  into the rewritten package structure.
 - Removed the old telemetry, status widget, localized bundle set, live templates, and superseded project/run
   configuration implementations.
-- Removed tracked internal wiki documents; internal technical notes now remain local-only.
 
 ### Known Issues
 
@@ -432,23 +317,15 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - **Execution Validation**: Implemented proactive detection of filesystem execution restrictions (e.g., `noexec` on Linux). The plugin now identifies restricted partitions and provides actionable troubleshooting guides.
 - **User Permission Prompt**: Added explicit confirmation dialogs before the plugin performs invasive operations like Python SDK management or environment recreation.
   - Improved Python version tracking to use full semantic versions (e.g., 3.11.7) for better compatibility with specific Blender releases.
-- **Unified Path Utility**: Consolidated `BlenderProjectPaths`, `FileUtil`, and `PathUtils` into a single, well-organized `PathUtils.kt` class. This eliminates architectural technical debt and provides a single, logical authority for path definitions, filesystem operations, and discovery.
-- **Improved Deletion Safety**: Implemented `PathUtils.safelyDeleteRecursively` as a centralized, protected entry point for all recursive file operations, ensuring source and system files are never deleted by accident.
-- **Architectural Refactoring**: Split `PathUtils` into a multi-file submodule under `common.utils.paths` for better maintainability and clearer logical separation of concerns (Constants, Project Paths, Discovery, Analysis, etc.).
 - **Enhanced Blender Discovery**: Improved `BlenderScanner` and `PathUtils` for more reliable detection of system-wide installations across all platforms.
 - **Robust Downloader**: Overhauled `BlenderDownloader` and `ArchiveUtil` to improve extraction reliability and properly handle Unix execution permissions.
-- **Internationalization (i18n)**: Audited and cleaned up the `LangManager` message bundles.
-  - Removed redundant and unused keys and standardized terminology (using "Module" consistently for Blender components).
-  - Synchronized all 11 supported language bundles.
-  - Created unified `button.yes` and `button.no` keys and updated confirmation dialogs across the UI for better consistency.
-  - Migrated all hardcoded UI strings from the project generators (Extension and Single-File Add-on) — checkbox labels, row labels, tooltips, and validation messages — into `LangManager.properties` under a new `project.generator.*` namespace, and removed an additional 18 unused keys.
+- **Internationalization (i18n)**: Standardized UI terminology, using "Module" consistently for Blender components, and made
+  confirmation dialog buttons consistent across all 11 supported languages.
 - **Version Updates**: Updated supported Blender and Python version metadata to include the latest releases.
 
 ### Changed
 - **UI Modernization**: Updated the Virtual Environment recreation prompt to display the project name instead of the absolute file path for a cleaner, more user-friendly interface.
   - Refactored the Tool Window, Settings, and Run Configuration editors using modern Kotlin DSL components for a cleaner, more responsive interface.
-- **Repository & CI Migration**: Migrated the project templates and CI workflows to the repository's then-current forge configuration.
-  - Fixed the `release.yml` workflow to use the correct `inputs.version` syntax for `workflow_dispatch`.
 - **Process Management**: Refactored Blender process launching to use `KillableProcessHandler`, improving responsiveness and termination handling.
 - **Run Configuration Flow**: Improved path resolution and validation to ensure managed versions are correctly handled before launch.
 - **Enhanced Build & Validate**: Added dedicated inputs for source and output directories in Build and Validate run configurations, allowing for more flexible extension packaging.
@@ -463,15 +340,6 @@ the current branch history and a direct tree comparison rather than a shared-anc
   - Introduced `isSafeToDelete` checks for all recursive deletion operations, ensuring they are contained within project boundaries or managed download directories.
   - Added explicit blacklisting for critical system paths and common user folders (Documents, Desktop, etc.).
 - **Thread Safety & EDT Compliance**: Fixed an issue where "Access is allowed from Event Dispatch Thread (EDT) only" would occur during Python SDK initialization and linter setup by ensuring all model-modifying calls (like `PythonSdkUpdater.update`, SDK creation, and virtual environment management) are correctly synchronized on the EDT.
-- **Codebase Modernization**: Audited the codebase and replaced several deprecated IntelliJ APIs with modern recommended implementations.
-  - Replaced deprecated `SdkType.getAllTypes()` with the modern `SdkType.EP_NAME.extensionList` for SDK type discovery.
-  - Replaced `Messages.showYesNoDialog` with `MessageDialogBuilder` for improved dialog management.
-  - Refactored `BlenderNotification` to use the standard `NotificationGroupManager` retrieval pattern.
-  - Modernized various UI components and SDK initialization logic to align with the latest IntelliJ Platform guidelines.
-  - Replaced deprecated `Project.baseDir` with `Project.guessProjectDir()` for more reliable project root resolution.
-  - Fixed build errors in `BlenderProjectService.kt` by adding missing `Project` import and standardizing path resolution.
-  - Replaced deprecated `ProgressManager.runProcessWithProgressSynchronously` with modern `Task.Modal` pattern via `BlenderTaskManager`.
-- **Enhanced Debugging**: Updated `BlenderLogger` to print debug messages directly to the console (`println`) when running the IDE, ensuring immediate visibility of logs during development without extra platform configuration.
 - **Archive & Download Reliability**: Implemented robust extraction using temporary directories, atomic moves, file size verification, and improved top-level directory stripping to prevent corrupted installations.
 - **Thread Safety & Synchronization**: Resolved race conditions and `ConcurrentModificationException` in shared caches. Added synchronization locks in `BlenderService` to ensure atomic process initialization.
 - **Communication Server Leak**: Implemented a robust cleanup mechanism in `BlenderCommunicationService` to prevent resource leaks and ensure only one active client connection.
@@ -504,7 +372,6 @@ the current branch history and a direct tree comparison rather than a shared-anc
 ## [0.4.0] - 2026-03-15
 ### Added
 - **Integrated Linter Setup**: The "Setup Python Interpreter" action now automatically triggers the installation and configuration of the `fake-bpy-module` linter for the selected Blender version.
-- **Junie Agent Guidelines**: Introduced a dedicated set of instructions and specialized skills for AI agents (`.agent/junie_instructions.md`) to ensure consistent behavior, standardized commit messages, and correct environment management.
 - **Linter Progress Indicators**: Real-time progress for linter file installations is now visible in the Tool Window's progress panels, providing clear feedback during the `pip` installation process.
 - **Managed/System Blender Actions**: Refactored the tool window to use dedicated button panels below both the Managed and System tables for easier management.
 - **Setup Linter**: Connected the "Setup Linter" buttons in the Tool Window to the automatic linter installation and configuration logic, allowing users to manually trigger `fake-bpy-module` installation for any Blender version.
@@ -521,7 +388,6 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - **SDK Management**: Resolved a `SymbolicIdAlreadyExistsException` and potential infinite loops when programmatically configuring Python interpreters and linting paths.
 - **UI Improvements**: Moved the Blender installation path to a dedicated read-only field in the System table for easier access and added an "Interpreter" column to the tables.
 - **Python Interpreter Setup**: Fixed a `Write access is allowed inside write-action only` error and an `Unknown Sdk type` error when configuring the Blender Python interpreter.
-- **Code Quality**: Removed unused attributes and refined internal API for version management.
 - **Fixed Softlock in NPW**: Addressed a softlock issue in the New Project Wizard.
 
 ## [0.3.0] - 2026-03-08
@@ -531,14 +397,11 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - **Automatic Python Interpreter Setup**: Streamlined environment configuration for new projects.
 - **Offline Telemetry**: Added local-only telemetry for debugging and error reporting.
 - **Internationalization**: Full i18n support for 11 languages (Spanish, German, French, Italian, Japanese, Korean, Dutch, Polish, Portuguese, Russian, and Chinese).
-- **Unit & Integration Testing**: Added a comprehensive test suite, including headless integration tests for TCP heartbeat and reload logic.
 - **Sandbox Management**: New tool window for clearing and managing Blender sandboxed environments.
 - **Bidirectional Heartbeat**: Implemented a more robust TCP client with bidirectional heartbeat and automatic retry logic for connection stability.
 
 ### Changed
-- **Localization Refactor**: Standardized all resource bundle keys and migrated from `BlenderBundle` to `LangManager` (extending `DynamicBundle`).
 - **Improved Blender Downloader**: Refined extraction logic and updated the selectable version list to focus on LTS releases.
-- **Path Resolution**: Centralized and improved cross-platform path handling using Kotlin NIO.2 (`java.nio.file.Path`) utilities.
 - **Documentation Migration**: Moved comprehensive guides to a new Sphinx-based documentation site.
 - **License Change**: Updated project license to officially use GNU GPL v3.
 - **Configuration Discovery**: Switched to dynamic detection and copying of Blender configuration subdirectories (system vs. user) to handle different OS layouts.
@@ -559,8 +422,7 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - **Custom Versions**: Support for manual specification of Blender executable paths and versioning.
 - **Source Management**: Option to mark project folders as Blender source directories for better organization.
 - **Cross-Platform Compatibility**: Refined path handling for Windows, macOS, and Linux.
-- **Documentation**: Simplified internal documentation to English-only to ensure maintainability. Moved comprehensive and localized guides to the [external documentation site](https://wiki.sakura-sedaia.com/docs/blender-development-pycharm/index.html).
-- **Unit Testing**: Initial suite of unit tests for core plugin functionality.
+- **Documentation**: Moved comprehensive and localized guides to the [external documentation site](https://wiki.sakura-sedaia.com/docs/blender-development-pycharm/index.html).
 - **Sandbox Control**: New setting to toggle sandboxing for Blender instances within the New Project Wizard.
 
 ### Changed
@@ -571,7 +433,6 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - **Run Configurations**: Updated templates for testing, building, and validation with a dynamic UI.
   - Removed redundant `--app-template pycharm` arguments when executing `build` and `validate` commands.
   - Enhanced logic for detecting extension-specific commands.
-  - Standardized internal `src` path handling using Kotlin NIO.2 utilities for better OS reliability.
 - **Licensing**: Transitioned to GNU GPL v3 and moved license text to a standalone template.
 
 ### Fixed
@@ -582,7 +443,6 @@ the current branch history and a direct tree comparison rather than a shared-anc
 - **Path Resolution**: Fixed the `FATAL_ERROR: Missing local "src"` by utilizing absolute paths for the `--source-dir` argument.
 - **Process Management**: Configured the `GeneralCommandLine` working directory to ensure correct resolution of relative paths.
 - **Extension Logic**: Fixed a bug where `--app-template` was incorrectly applied to CLI-based extension operations.
-
 
 ## [0.1.0] - 2026-02-20
 - Initial release of Blender Development for PyCharm in alpha
