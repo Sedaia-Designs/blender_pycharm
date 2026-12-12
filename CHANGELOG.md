@@ -2,7 +2,7 @@
 
 # Blender Development for PyCharm Changelog
 
-## [1.0.0-beta.4]
+## [Unreleased]
 
 ### Added
 
