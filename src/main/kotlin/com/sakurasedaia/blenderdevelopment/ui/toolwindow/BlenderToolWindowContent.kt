@@ -27,12 +27,14 @@ import com.sakurasedaia.blenderdevelopment.state.PluginConfig
 import com.sakurasedaia.blenderdevelopment.state.ProjectConfig
 import com.sakurasedaia.blenderdevelopment.stubs.BlenderStubInstallationService
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
+import kotlinx.coroutines.CancellationException
 import javax.swing.JComponent
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Creates and owns the project-lifetime boundary for Project Blender Manager. */
@@ -63,7 +65,11 @@ class BlenderToolWindowContent(
             reloadAddon = BlenderRuntimeCommandService.getInstance(project)::sendReloadCommand,
             saveWorkspaceConfig = {
                 scope.launch {
-                    runCatching { projectConfig.saveWorkspaceState() }
+                    runCatching { projectConfig.saveWorkspaceState() }.onFailure {
+                        if (it is CancellationException) {
+                            ensureActive()
+                        }
+                    }
                         .onSuccess { path ->
                             notifications.sendInfo(MessageBundle.message("notification.workspace.config.saved", path.fileName.toString()))
                         }
