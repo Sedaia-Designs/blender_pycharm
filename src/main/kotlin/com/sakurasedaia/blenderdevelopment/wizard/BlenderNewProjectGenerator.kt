@@ -116,10 +116,11 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
 
         return try {
             edtWriteAction {
-                val sourceDir = when (data.nestSourceInSrc) {
-                    true -> baseDir.findChild("src") ?: baseDir.createChildDirectory(this, "src")
-                    false -> baseDir
-                }
+                val sourceDir =
+                    when (data.nestSourceInSrc) {
+                        true -> baseDir.findChild("src") ?: baseDir.createChildDirectory(this, "src")
+                        false -> baseDir
+                    }
                 addSourceRoot(module, baseDir, sourceDir)
 
                 // Necessary Components for a Blender Project
@@ -189,8 +190,8 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
                     MessageBundle.message(
                         "ui.project.wizard.error.project.generation.failed",
                         exception.message ?: exception.javaClass.simpleName,
-                    ),
-                ),
+                    )
+                )
             )
         }
     }
@@ -210,7 +211,7 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
                     entry.file == baseDir || entry.file?.let { VfsUtil.isAncestor(it, baseDir, false) } == true
                 }
                     ?: throw IllegalStateException(
-                        MessageBundle.message("ui.project.wizard.error.project.module.content.root.missing", baseDir.path),
+                        MessageBundle.message("ui.project.wizard.error.project.module.content.root.missing", baseDir.path)
                     )
 
             contentEntry.addSourceFolder(sourceDir, JavaSourceRootType.SOURCE)
@@ -269,7 +270,9 @@ class BlenderProjectGenerator(private val data: BlenderExtensionManifest) {
                 else -> ""
             }
         // Blender rejects an empty tagline, so a blank description falls back to a type-based default such as "A Blender add-on".
-        val tagline = data.description.takeUnless { it.isNullOrBlank() } ?: MessageBundle.message("ui.project.wizard.manifest.default.tagline", projectType)
+        val tagline =
+            data.description.takeUnless { it.isNullOrBlank() }
+                ?: MessageBundle.message("ui.project.wizard.manifest.default.tagline", projectType)
 
         PluginResources.createFromTemplate(
             project = project,

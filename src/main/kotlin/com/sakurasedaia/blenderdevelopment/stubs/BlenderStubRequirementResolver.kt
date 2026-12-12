@@ -14,8 +14,7 @@ import com.sakurasedaia.blenderdevelopment.lib.BlenderVersions
 /** Resolves Blender releases to the linting package declared by the version registry. */
 object BlenderStubRequirementResolver {
     /**
-     * Resolves a Blender major/minor or full version to the package requirement in the version registry, honoring its `fakeBpy`
-     * override.
+     * Resolves a Blender major/minor or full version to the package requirement in the version registry, honoring its `fakeBpy` override.
      *
      * @param blenderVersion selected Blender version.
      * @return exact package requirement, or `null` when the release has no configured mapping.

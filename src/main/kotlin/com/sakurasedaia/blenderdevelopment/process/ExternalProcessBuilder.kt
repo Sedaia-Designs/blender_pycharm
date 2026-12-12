@@ -241,10 +241,10 @@ class ExternalProcessBuilder(val project: Project) {
      * was captured so far is returned.
      *
      * Limitation: this frees the calling thread, not the reader. Closing the stream does not reliably wake a thread already blocked in a
-     * native `read()` (notably on macOS and Linux), and cancellation only interrupts, which blocking stream I/O ignores. The reader therefore
-     * stays parked on an `AppExecutorUtil` pool thread until every holder of the pipe's write end exits, then ends on end-of-stream or a
-     * closed-stream error. Because that pool grows on demand, this idles one thread per abandoned read rather than starving other work.
-     * Removing it entirely would need non-blocking reads.
+     * native `read()` (notably on macOS and Linux), and cancellation only interrupts, which blocking stream I/O ignores. The reader
+     * therefore stays parked on an `AppExecutorUtil` pool thread until every holder of the pipe's write end exits, then ends on
+     * end-of-stream or a closed-stream error. Because that pool grows on demand, this idles one thread per abandoned read rather than
+     * starving other work. Removing it entirely would need non-blocking reads.
      *
      * @throws ExecutionException if the reader failed before the grace period elapsed.
      */

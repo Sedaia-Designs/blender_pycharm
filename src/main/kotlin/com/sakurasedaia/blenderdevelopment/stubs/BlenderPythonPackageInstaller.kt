@@ -28,8 +28,8 @@ internal sealed interface BlenderPackageOperationResult {
     /**
      * The package command succeeded.
      *
-     * @property recordedInProjectMetadata whether the command already wrote the requirement to `pyproject.toml` (as `uv add` does), so
-     *   the caller must not edit the file again.
+     * @property recordedInProjectMetadata whether the command already wrote the requirement to `pyproject.toml` (as `uv add` does), so the
+     *   caller must not edit the file again.
      */
     data class Success(val recordedInProjectMetadata: Boolean = false) : BlenderPackageOperationResult
 
@@ -258,7 +258,9 @@ internal object PythonPackageCommandPlanner {
 internal class PlatformBlenderPythonPackageInstaller(
     private val commandExecutor: PythonPackageCommandExecutor = PlatformPythonPackageCommandExecutor,
     private val environmentDetector: (interpreterPath: Path, projectDirectory: Path?) -> BlenderStubPythonEnvironment =
-        { interpreterPath, projectDirectory -> BlenderStubPythonEnvironmentDetector.detect(interpreterPath, projectDirectory) },
+        { interpreterPath, projectDirectory ->
+            BlenderStubPythonEnvironmentDetector.detect(interpreterPath, projectDirectory)
+        },
     private val sdkRootsRefresher: SdkRootsRefresher = PlatformSdkRootsRefresher,
 ) : BlenderPythonPackageInstaller {
     /** Installs the requirement as a development dependency. */

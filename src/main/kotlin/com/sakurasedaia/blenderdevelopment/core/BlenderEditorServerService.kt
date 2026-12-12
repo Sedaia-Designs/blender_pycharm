@@ -31,11 +31,10 @@ import com.sakurasedaia.blenderdevelopment.logging.PluginLogger
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import io.netty.util.internal.UnstableApi
-import org.jetbrains.annotations.ApiStatus
 import java.net.InetSocketAddress
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import org.jetbrains.annotations.ApiStatus
 
 internal data class BlenderRuntimeLaunchSession(
     val identifier: String,
@@ -353,12 +352,7 @@ internal class BlenderEditorServerService(project: Project) : Disposable {
         val pathMappings = parsePathMappings(pathMappingsNode)
         val debugEndpoint = parseDebugEndpoint(payloadNode)
 
-        if (
-            blenderPort !in VALID_PORT_RANGE ||
-                !scriptsFolderNode.isTextual ||
-                scriptsFolder.isBlank() ||
-                pathMappings == null
-        ) {
+        if (blenderPort !in VALID_PORT_RANGE || !scriptsFolderNode.isTextual || scriptsFolder.isBlank() || pathMappings == null) {
             throw RuntimePayloadException(400, ErrorTypes.RUNTIME_PAYLOAD_INVALID_SCHEMA.toString())
         }
 

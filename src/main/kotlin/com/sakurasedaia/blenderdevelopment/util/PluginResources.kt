@@ -20,8 +20,8 @@ object PluginResources {
      * @param template optional template name override.
      * @param destination destination directory for generated output.
      * @param internal whether the template comes from internal templates.
-     * @param args key/value template variables, inserted verbatim. Callers escape each value for the destination format, for
-     *   example with [toTomlBasicStringContent] or [toPythonDoubleQuotedStringContent].
+     * @param args key/value template variables, inserted verbatim. Callers escape each value for the destination format, for example with
+     *   [toTomlBasicStringContent] or [toPythonDoubleQuotedStringContent].
      * @return rendered template content.
      */
     fun createFromTemplate(

@@ -110,7 +110,6 @@ class BlenderProjectSettings(initialProjectName: String = MessageBundle.message(
     val nestSourceInSrcProperty: GraphProperty<Boolean> = propertyGraph.property(false)
     var nestSourceInSrc: Boolean by nestSourceInSrcProperty
 
-
     /**
      * Updates the generated project name and keeps the add-on ID synchronized until it is customized.
      *

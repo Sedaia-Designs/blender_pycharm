@@ -30,7 +30,8 @@ class BlenderStubPythonEnvironmentTest {
         [project]
         name = "my-addon"
         version = "0.1.0"
-        """.trimIndent()
+        """
+            .trimIndent()
 
     /** Verifies the `uv = <version>` line that uv writes to `pyvenv.cfg`. */
     @Test
@@ -101,8 +102,12 @@ class BlenderStubPythonEnvironmentTest {
         val withoutPyproject = createProject(pyproject = null)
         val withoutName = createProject(pyproject = "[tool.uv]\npackage = false\n", name = "nameless")
 
-        val first = BlenderStubPythonEnvironmentDetector.detect(createVenv(withoutPyproject.resolve(".venv"), "uv = 0.9.7\n"), withoutPyproject) { null }
-        val second = BlenderStubPythonEnvironmentDetector.detect(createVenv(withoutName.resolve(".venv"), "uv = 0.9.7\n"), withoutName) { null }
+        val first =
+            BlenderStubPythonEnvironmentDetector.detect(createVenv(withoutPyproject.resolve(".venv"), "uv = 0.9.7\n"), withoutPyproject) {
+                null
+            }
+        val second =
+            BlenderStubPythonEnvironmentDetector.detect(createVenv(withoutName.resolve(".venv"), "uv = 0.9.7\n"), withoutName) { null }
 
         assertNull(first.uvProjectDirectory)
         assertNull(second.uvProjectDirectory)

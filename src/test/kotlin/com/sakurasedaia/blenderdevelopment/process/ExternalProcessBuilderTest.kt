@@ -227,9 +227,9 @@ class ExternalProcessBuilderTest : BasePlatformTestCase() {
         val GRANDCHILD_PID_PATTERN = Regex("""grandchild-pid=(\d+)""")
 
         /**
-         * Single-file Java program run as `java InheritedOutputHelper.java parent <source path>`. The parent prints a marker, starts the same
-         * source in `grandchild` mode with stdout inherited, reports the grandchild PID, and exits immediately. The grandchild sleeps, keeping
-         * the inherited output pipe open after the parent has ended.
+         * Single-file Java program run as `java InheritedOutputHelper.java parent <source path>`. The parent prints a marker, starts the
+         * same source in `grandchild` mode with stdout inherited, reports the grandchild PID, and exits immediately. The grandchild sleeps,
+         * keeping the inherited output pipe open after the parent has ended.
          */
         val INHERITED_OUTPUT_HELPER_SOURCE =
             """
@@ -251,6 +251,7 @@ class ExternalProcessBuilderTest : BasePlatformTestCase() {
                     System.out.flush();
                 }
             }
-            """.trimIndent()
+            """
+                .trimIndent()
     }
 }

@@ -27,8 +27,8 @@ import com.sakurasedaia.blenderdevelopment.state.PluginConfig
 import com.sakurasedaia.blenderdevelopment.state.ProjectConfig
 import com.sakurasedaia.blenderdevelopment.stubs.BlenderStubInstallationService
 import com.sakurasedaia.blenderdevelopment.ui.MessageBundle
-import kotlinx.coroutines.CancellationException
 import javax.swing.JComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,11 +65,12 @@ class BlenderToolWindowContent(
             reloadAddon = BlenderRuntimeCommandService.getInstance(project)::sendReloadCommand,
             saveWorkspaceConfig = {
                 scope.launch {
-                    runCatching { projectConfig.saveWorkspaceState() }.onFailure {
-                        if (it is CancellationException) {
-                            ensureActive()
+                    runCatching { projectConfig.saveWorkspaceState() }
+                        .onFailure {
+                            if (it is CancellationException) {
+                                ensureActive()
+                            }
                         }
-                    }
                         .onSuccess { path ->
                             notifications.sendInfo(MessageBundle.message("notification.workspace.config.saved", path.fileName.toString()))
                         }

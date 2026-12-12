@@ -24,8 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TemplateLiteralsTest {
-    @Serializable
-    private data class Sample(val value: String, val values: List<String>)
+    @Serializable private data class Sample(val value: String, val values: List<String>)
 
     @Test
     fun `plain text is unchanged`() {

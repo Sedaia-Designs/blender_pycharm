@@ -50,8 +50,7 @@ import org.jetbrains.jps.model.java.JavaSourceRootType
 @Serializable
 private data class PyprojectName(val project: Project) {
     /** The `[project]` table, reduced to its name. */
-    @Serializable
-    data class Project(val name: String)
+    @Serializable data class Project(val name: String)
 }
 
 /** Tests Blender scaffolding against the module and directory supplied by PyCharm. */
@@ -123,7 +122,9 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
         val result = runBlocking(Dispatchers.Default) { BlenderProjectGenerator(input).generateNewProject(module, baseDir, testSdk()) }
 
         assertTrue(result is Result.Success)
-        val manifest = Toml { ignoreUnknownKeys = true }
+        val manifest = Toml {
+            ignoreUnknownKeys = true
+        }
             .decodeFromString<BlenderManifest>(VfsUtil.loadText(baseDir.findFileByRelativePath("src/blender_manifest.toml")!!))
         assertEquals(hostile, manifest.name)
         assertEquals(hostile, manifest.tagline)
@@ -131,7 +132,9 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
         assertEquals(tags, manifest.tags)
         assertEquals(hostile, manifest.permissions?.network)
 
-        val pyproject = Toml { ignoreUnknownKeys = true }
+        val pyproject = Toml {
+            ignoreUnknownKeys = true
+        }
             .decodeFromString<PyprojectName>(VfsUtil.loadText(baseDir.findChild("pyproject.toml")!!))
         assertEquals(hostile, pyproject.project.name)
 
@@ -142,22 +145,27 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
     /** Verifies that a blank description produces a non-empty, type-based tagline, because Blender rejects an empty one. */
     fun testBlankDescriptionUsesProjectTypeTagline() {
         listOf(
-            BlenderProjectGenerator.PROJECT_TYPE_EXTENSION to "A Blender add-on",
-            BlenderProjectGenerator.PROJECT_TYPE_THEME to "A Blender theme",
-        ).forEach { (projectType, expectedTagline) ->
-            listOf("", "   ").forEach { blankDescription ->
-                val baseDir = myFixture.tempDirFixture.findOrCreateDir("tagline-$projectType-${blankDescription.length}")
-                addContentRoot(module, baseDir)
-                val input = sampleManifest(baseDir, nestSourceInSrc = false, projectType = projectType).copy(description = blankDescription)
+                BlenderProjectGenerator.PROJECT_TYPE_EXTENSION to "A Blender add-on",
+                BlenderProjectGenerator.PROJECT_TYPE_THEME to "A Blender theme",
+            )
+            .forEach { (projectType, expectedTagline) ->
+                listOf("", "   ").forEach { blankDescription ->
+                    val baseDir = myFixture.tempDirFixture.findOrCreateDir("tagline-$projectType-${blankDescription.length}")
+                    addContentRoot(module, baseDir)
+                    val input =
+                        sampleManifest(baseDir, nestSourceInSrc = false, projectType = projectType).copy(description = blankDescription)
 
-                val result = runBlocking(Dispatchers.Default) { BlenderProjectGenerator(input).generateNewProject(module, baseDir, testSdk()) }
+                    val result =
+                        runBlocking(Dispatchers.Default) { BlenderProjectGenerator(input).generateNewProject(module, baseDir, testSdk()) }
 
-                assertTrue(result is Result.Success)
-                val manifest = Toml { ignoreUnknownKeys = true }
-                    .decodeFromString<BlenderManifest>(VfsUtil.loadText(baseDir.findChild("blender_manifest.toml")!!))
-                assertEquals(expectedTagline, manifest.tagline)
+                    assertTrue(result is Result.Success)
+                    val manifest = Toml {
+                        ignoreUnknownKeys = true
+                    }
+                        .decodeFromString<BlenderManifest>(VfsUtil.loadText(baseDir.findChild("blender_manifest.toml")!!))
+                    assertEquals(expectedTagline, manifest.tagline)
+                }
             }
-        }
     }
 
     /** Verifies that an extension project gets a selected launch configuration plus build and validate configurations. */
@@ -198,18 +206,18 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
 
     /** Verifies that the configure block runs after the factory template, keeping defaults it does not touch. */
     fun testRunConfigTemplateAppliesConfigureBlockOverFactoryDefaults() {
-        val generator = BlenderProjectGenerator(sampleManifest(myFixture.tempDirFixture.findOrCreateDir("template"), nestSourceInSrc = true))
+        val generator =
+            BlenderProjectGenerator(sampleManifest(myFixture.tempDirFixture.findOrCreateDir("template"), nestSourceInSrc = true))
 
-        val settings =
-            runInEdtAndGet {
-                generator.generateRunConfigTemplate<BlenderExtensionBuildRunConfiguration>(
-                    RunManager.getInstance(project),
-                    blenderConfigurationType().buildFactory,
-                    "Validate",
-                ) {
-                    operation = BlenderExtensionBuildOperation.VALIDATE
-                }
+        val settings = runInEdtAndGet {
+            generator.generateRunConfigTemplate<BlenderExtensionBuildRunConfiguration>(
+                RunManager.getInstance(project),
+                blenderConfigurationType().buildFactory,
+                "Validate",
+            ) {
+                operation = BlenderExtensionBuildOperation.VALIDATE
             }
+        }
 
         val configuration = settings.configuration as BlenderExtensionBuildRunConfiguration
         assertEquals(BlenderExtensionBuildOperation.VALIDATE, configuration.operation)
@@ -220,15 +228,16 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
 
     /** Verifies that pairing a factory with the wrong configuration class fails with BL-408 and registers nothing. */
     fun testRunConfigTemplateRejectsMismatchedConfigurationType() {
-        val generator = BlenderProjectGenerator(sampleManifest(myFixture.tempDirFixture.findOrCreateDir("mismatch"), nestSourceInSrc = true))
+        val generator =
+            BlenderProjectGenerator(sampleManifest(myFixture.tempDirFixture.findOrCreateDir("mismatch"), nestSourceInSrc = true))
         val factory = blenderConfigurationType().buildFactory
 
-        val exception =
-            runInEdtAndGet {
-                runCatching {
-                    generator.generateRunConfigTemplate<BlenderLaunchRunConfiguration>(RunManager.getInstance(project), factory, "Mismatch")
-                }.exceptionOrNull()
+        val exception = runInEdtAndGet {
+            runCatching {
+                generator.generateRunConfigTemplate<BlenderLaunchRunConfiguration>(RunManager.getInstance(project), factory, "Mismatch")
             }
+                .exceptionOrNull()
+        }
 
         assertTrue(exception is IllegalStateException)
         assertEquals(
@@ -260,8 +269,9 @@ class BlenderProjectGeneratorTest : BasePlatformTestCase() {
      *
      * @return registered run configuration settings.
      */
-    private fun allGeneratedSettings(): List<RunnerAndConfigurationSettings> =
-        runInEdtAndGet { RunManager.getInstance(project).allSettings }
+    private fun allGeneratedSettings(): List<RunnerAndConfigurationSettings> = runInEdtAndGet {
+        RunManager.getInstance(project).allSettings
+    }
 
     /**
      * Finds the single registered run configuration with the localized name behind [messageKey].

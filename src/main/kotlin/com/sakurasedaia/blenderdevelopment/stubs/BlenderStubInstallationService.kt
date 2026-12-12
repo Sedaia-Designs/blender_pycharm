@@ -181,11 +181,13 @@ class BlenderStubInstallationService(private val project: Project) {
         return when (removeStaleStubPackages(sdk, requirement, recordedInProjectMetadata)) {
             StaleStubCleanup.TARGET_DAMAGED -> BlenderStubOperationStatus.FAILED
             StaleStubCleanup.REMOVED -> {
-                if (replaceExisting) notifications.sendInfo(MessageBundle.message("notification.blender.stubs.install.succeeded", requirement))
+                if (replaceExisting)
+                    notifications.sendInfo(MessageBundle.message("notification.blender.stubs.install.succeeded", requirement))
                 BlenderStubOperationStatus.UPDATED
             }
             StaleStubCleanup.NOTHING_REMOVED -> {
-                if (replaceExisting) notifications.sendInfo(MessageBundle.message("notification.blender.stubs.install.succeeded", requirement))
+                if (replaceExisting)
+                    notifications.sendInfo(MessageBundle.message("notification.blender.stubs.install.succeeded", requirement))
                 BlenderStubOperationStatus.INSTALLED
             }
         }
@@ -280,8 +282,7 @@ class BlenderStubInstallationService(private val project: Project) {
      * @param blenderVersion requested Blender version.
      */
     private fun warnOnPythonVersionMismatch(sdk: Sdk, blenderVersion: String) {
-        val comparison =
-            BlenderStubPythonVersionCheck.compare(sdk.versionString, BlenderVersions.getPythonVersion(blenderVersion))
+        val comparison = BlenderStubPythonVersionCheck.compare(sdk.versionString, BlenderVersions.getPythonVersion(blenderVersion))
         if (comparison !is BlenderStubPythonVersionComparison.Mismatch) return
 
         val blenderMajorMinor = BlenderVersions.normalizeVersion(blenderVersion)

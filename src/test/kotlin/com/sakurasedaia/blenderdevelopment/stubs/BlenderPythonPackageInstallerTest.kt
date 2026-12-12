@@ -110,10 +110,7 @@ internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
 
     /** Verifies the uv listing command and freeze-output parsing. */
     fun testUvListUsesFreezeFormat() = runBlocking {
-        val executor =
-            RecordingCommandExecutor(
-                result = PythonPackageCommandResult(0, "fake-bpy-module-4-2==20260730\nsix==1.17.0\n", "")
-            )
+        val executor = RecordingCommandExecutor(result = PythonPackageCommandResult(0, "fake-bpy-module-4-2==20260730\nsix==1.17.0\n", ""))
         val installer = installerFor(executor, uvEnvironment(projectDirectory = projectDirectory))
 
         val result = installer.listInstalledPackages(project, testSdk())
@@ -136,7 +133,8 @@ internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
     /** Verifies reinstall commands skip dependencies for both tools. */
     fun testReinstallSkipsDependencies() = runBlocking {
         val uvExecutor = RecordingCommandExecutor()
-        installerFor(uvExecutor, uvEnvironment(projectDirectory = projectDirectory)).reinstallPackage(project, testSdk(), "fake-bpy-module-4.5")
+        installerFor(uvExecutor, uvEnvironment(projectDirectory = projectDirectory))
+            .reinstallPackage(project, testSdk(), "fake-bpy-module-4.5")
         assertEquals(
             listOf("pip", "install", "--reinstall", "--no-deps", "--python", interpreterPath.toString(), "fake-bpy-module-4.5"),
             uvExecutor.arguments,
@@ -268,7 +266,12 @@ internal class BlenderPythonPackageInstallerTest : BasePlatformTestCase() {
         BlenderStubPythonEnvironment(interpreterPath, isUvVirtualEnvironment = false, uvExecutable = null, uvProjectDirectory = null)
 
     private fun uvEnvironment(projectDirectory: Path?, uv: Path? = uvExecutable) =
-        BlenderStubPythonEnvironment(interpreterPath, isUvVirtualEnvironment = true, uvExecutable = uv, uvProjectDirectory = projectDirectory)
+        BlenderStubPythonEnvironment(
+            interpreterPath,
+            isUvVirtualEnvironment = true,
+            uvExecutable = uv,
+            uvProjectDirectory = projectDirectory,
+        )
 
     fun testSdk(): Sdk {
         val sdk = ProjectJdkTable.getInstance().createSdk("Package installer test SDK", PythonSdkType.getInstance())

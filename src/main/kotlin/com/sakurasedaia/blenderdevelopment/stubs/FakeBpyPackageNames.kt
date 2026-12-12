@@ -55,6 +55,5 @@ internal object FakeBpyPackageNames {
      * @param second requirement text or distribution name.
      * @return `true` when the normalized names are equal.
      */
-    fun isSamePackage(first: String, second: String): Boolean =
-        normalize(requirementName(first)) == normalize(requirementName(second))
+    fun isSamePackage(first: String, second: String): Boolean = normalize(requirementName(first)) == normalize(requirementName(second))
 }

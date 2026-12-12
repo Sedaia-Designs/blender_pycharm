@@ -34,7 +34,8 @@ class BlenderStubDependencyFileUpdaterTest {
     /** Verifies that the bare rolling package and uv-normalized spellings are treated as stale stub entries. */
     @Test
     fun dropsBareAndNormalizedStubRequirements() {
-        val original = "[dependency-groups]\ndev = [\"fake-bpy-module\", \"fake-bpy-module-4-2>=20260730\", \"Fake_BPY_Module_4.5\", \"pytest\"]\n"
+        val original =
+            "[dependency-groups]\ndev = [\"fake-bpy-module\", \"fake-bpy-module-4-2>=20260730\", \"Fake_BPY_Module_4.5\", \"pytest\"]\n"
 
         val updated = BlenderStubDependencyFileUpdater.updateContent(original, "fake-bpy-module-5.1")
 

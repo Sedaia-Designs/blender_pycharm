@@ -20,8 +20,8 @@ package com.sakurasedaia.blenderdevelopment.util
 /**
  * Escapes [value] for use between the double quotes of a TOML basic string, such as `name = "$name"` in a file template.
  *
- * Backslashes, double quotes, and control characters are escaped as the TOML 1.0 specification requires; every other character,
- * including non-ASCII text, is kept as is. The surrounding quotes are not added, because the template supplies them.
+ * Backslashes, double quotes, and control characters are escaped as the TOML 1.0 specification requires; every other character, including
+ * non-ASCII text, is kept as is. The surrounding quotes are not added, because the template supplies them.
  *
  * @param value raw user-entered text.
  * @return the escaped string content, without surrounding quotes.
@@ -50,25 +50,22 @@ fun toTomlStringArray(values: List<String>): String =
  * @param value raw user-entered text.
  * @return the escaped string content, without surrounding quotes.
  */
-fun toPythonDoubleQuotedStringContent(value: String): String =
-    escapeQuotedString(value, quote = '"', escapeControl = ::toPythonHexEscape)
+fun toPythonDoubleQuotedStringContent(value: String): String = escapeQuotedString(value, quote = '"', escapeControl = ::toPythonHexEscape)
 
 /**
- * Escapes [value] for use between the single quotes of a Python string literal, such as `Path('$includeDirLiteral')` in a file
- * template.
+ * Escapes [value] for use between the single quotes of a Python string literal, such as `Path('$includeDirLiteral')` in a file template.
  *
  * @param value raw text, such as a file system path.
  * @return the escaped string content, without surrounding quotes.
  */
-fun toPythonSingleQuotedStringContent(value: String): String =
-    escapeQuotedString(value, quote = '\'', escapeControl = ::toPythonHexEscape)
+fun toPythonSingleQuotedStringContent(value: String): String = escapeQuotedString(value, quote = '\'', escapeControl = ::toPythonHexEscape)
 
 /** Formats a control character as a Python `\xNN` escape. */
 private fun toPythonHexEscape(character: Char): String = "\\x%02X".format(character.code)
 
 /**
- * Escapes the characters that TOML basic strings and Python string literals treat the same way: backslashes, the enclosing [quote],
- * and newline, carriage return, and tab. The remaining control characters are delegated to [escapeControl].
+ * Escapes the characters that TOML basic strings and Python string literals treat the same way: backslashes, the enclosing [quote], and
+ * newline, carriage return, and tab. The remaining control characters are delegated to [escapeControl].
  *
  * @param value raw text.
  * @param quote quote character that encloses the literal in the template.

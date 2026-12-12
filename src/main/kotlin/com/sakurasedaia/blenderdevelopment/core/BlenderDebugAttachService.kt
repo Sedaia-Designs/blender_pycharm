@@ -81,11 +81,15 @@ internal class BlenderDebugAttachService(private val project: Project) {
                             if (!attachWithDebugpyDap(setupPayload.debugEndpoint, mappingSettings)) {
                                 throw IllegalStateException(MessageBundle.message("notification.blender.debug.attach.dap.unavailable"))
                             }
-                            logger.debug("Attached Python debugger with DAP protocol to Blender debugpy port ${setupPayload.debugEndpoint.port}.")
+                            logger.debug(
+                                "Attached Python debugger with DAP protocol to Blender debugpy port ${setupPayload.debugEndpoint.port}."
+                            )
                         }
                         BlenderDebugProtocol.PYDEVD -> {
                             attachWithPydevClientMode(environment, executionResult, setupPayload.debugEndpoint, mappingSettings)
-                            logger.debug("Attached Python debugger with pydev protocol to Blender debug port ${setupPayload.debugEndpoint.port}.")
+                            logger.debug(
+                                "Attached Python debugger with pydev protocol to Blender debug port ${setupPayload.debugEndpoint.port}."
+                            )
                         }
                     }
                 }
@@ -204,9 +208,9 @@ internal class BlenderDebugAttachService(private val project: Project) {
             }
             ?.invoke(configuration, projectConfig.getJustMyCode())
 
-        // Declared by the bundled python-dap plugin, which is reached only via reflection because its attach API differs between 261 and 262.
-        @Suppress("UnresolvedPluginConfigReference")
-        val debugpyRegistry = Registry.get("debugpy.dap.is.enable")
+        // Declared by the bundled python-dap plugin, which is reached only via reflection because its attach API differs between 261 and
+        // 262.
+        @Suppress("UnresolvedPluginConfigReference") val debugpyRegistry = Registry.get("debugpy.dap.is.enable")
         val wasDebugpyEnabled = debugpyRegistry.asBoolean()
         if (!wasDebugpyEnabled) {
             debugpyRegistry.setValue(true)
