@@ -172,10 +172,11 @@ Repository documentation is split by lifetime:
 
 ### Changelog
 
-- `CHANGELOG.md` is published to plugin users as JetBrains Marketplace change notes and release notes, so it records only user-visible changes: features, behavior changes, bug fixes, compatibility changes, security fixes, and known issues that a plugin user can observe.
-- Do not add entries for repository processes or internal work, such as CI runners and pipelines, release and publishing scripts, build tooling and dependency bumps that do not change plugin behavior, formatting and lint configuration, tests, internal refactors and API renames, issue templates, and contributor documentation.
-- If a change is mixed, describe only its user-visible effect. If it has none, it gets no entry; the commit history records it.
-- Omit a section heading such as `### Added` when the release has no user-visible entries for it.
+- `CHANGELOG.md` is published to plugin users as JetBrains Marketplace change notes and release notes, so it records changes to the shipped plugin: features, behavior changes, bug fixes, compatibility changes, security fixes, and known issues.
+- Bug fixes in shipped plugin code get an entry even when a user would rarely notice them directly, such as reliability, hang, resource-leak, or robustness fixes. Describe the effect in terms of what the plugin does for the user.
+- Do not add entries for repository processes, such as CI runners and pipelines, release and publishing scripts, build tooling and dependency bumps that do not change plugin behavior, formatting and lint configuration, tests, issue templates, and contributor documentation. Internal refactors and API renames that leave plugin behavior unchanged also get no entry.
+- If a change is mixed, describe only its effect on the shipped plugin. If it has none, it gets no entry; the commit history records it.
+- Omit a section heading such as `### Added` when the release has no entries for it.
 
 ### Feature and Refactor Planning
 
